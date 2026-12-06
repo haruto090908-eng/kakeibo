@@ -49,4 +49,5 @@ export type AppData = {
   payroll: PayrollSettings;
   attendance: AttendanceSettings;
   theme?: string;
+  themeChosen?: boolean;
 };

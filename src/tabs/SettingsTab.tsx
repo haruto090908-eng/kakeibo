@@ -59,8 +59,8 @@ export function SettingsTab() {
         <h2 className="section-title">テーマカラー</h2>
         <div className="theme-grid glass">
           {THEMES.map((t) => (
-            <button key={t.id} className={`theme-swatch ${themeById(data.theme).id === t.id ? 'on' : ''}`} onClick={() => setData((d) => ({ ...d, theme: t.id }))} aria-pressed={themeById(data.theme).id === t.id}>
-              <span className="theme-chip" style={{ background: `linear-gradient(135deg, ${t.b1}, ${t.b2})` }}><i style={{ background: t.accent }} /></span>
+            <button key={t.id} className={`theme-swatch ${themeById(data.theme).id === t.id ? 'on' : ''}`} onClick={() => setData((d) => ({ ...d, theme: t.id, themeChosen: true }))} aria-pressed={themeById(data.theme).id === t.id}>
+              <span className="theme-chip" style={{ background: `linear-gradient(135deg, ${t.b1}, ${t.fill} 60%, ${t.b2})` }}><i style={{ background: t.accent }} /></span>
               <small>{t.name}</small>
             </button>
           ))}

@@ -28,7 +28,7 @@ export function defaultData(): AppData {
       { id: 'kyuryo-adj', name: '給料（差額）', type: 'income', color: '#6c8a91' },
       { id: 'income-other', name: 'その他収入', type: 'income', color: '#a3a847' },
     ],
-    theme: 'teal',
+    theme: 'white',
     payroll: { closingDay: 31, payDay: 20, payMonthOffset: 1, categoryId: 'kyuryo' },
     attendance: { url: import.meta.env.VITE_SUPABASE_URL ?? '', anonKey: import.meta.env.VITE_SUPABASE_ANON_KEY ?? '' },
   };
@@ -40,6 +40,8 @@ export function load(): AppData {
     if (raw) {
       const d = JSON.parse(raw) as AppData;
       const base = defaultData();
+      // earlier builds saved 'teal' as the default; move those to the new white default
+      if (!d.themeChosen && (!d.theme || d.theme === 'teal')) d.theme = 'white';
       return { ...base, ...d, payroll: { ...base.payroll, ...d.payroll }, attendance: { ...base.attendance, ...d.attendance, url: d.attendance?.url || base.attendance.url, anonKey: d.attendance?.anonKey || base.attendance.anonKey } };
     }
   } catch { /* storage unavailable or corrupt: start fresh */ }
