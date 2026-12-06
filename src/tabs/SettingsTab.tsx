@@ -1,0 +1,212 @@
+import { useRef, useState } from 'react';
+import { useApp } from '../state';
+import { useAttendance } from '../useAttendance';
+import type { AppData, Card, Category, TxType } from '../lib/types';
+import { CARD_COLORS, CAT_COLORS, isAppData, uid } from '../lib/store';
+import { payDateFor } from '../lib/billing';
+import { fmtMDW, today } from '../lib/dates';
+import { Sheet } from '../components/Sheet';
+import { IconChevron } from '../components/Icons';
+
+const dayOptions = (withEnd: boolean) => Array.from({ length: withEnd ? 31 : 31 }, (_, i) => i + 1).map((d) => (
+  <option key={d} value={d}>{withEnd && d === 31 ? '月末' : `${d}日`}</option>
+));
+const offsetLabel = (n: number) => (n === 0 ? '当月' : n === 1 ? '翌月' : '翌々月');
+const closeLabel = (d: number) => (d >= 31 ? '月末' : `${d}日`);
+
+export function SettingsTab() {
+  const { data, setData, toast, saveOk } = useApp();
+  const [card, setCard] = useState<Card | null>(null);
+  const [cat, setCat] = useState<Category | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const p = data.payroll;
+  const setPayroll = (patch: Partial<AppData['payroll']>) => setData((d) => ({ ...d, payroll: { ...d.payroll, ...patch } }));
+
+  const exportData = () => {
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `kakeibo-backup-${today()}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  const importData = async (f: File) => {
+    try {
+      const d = JSON.parse(await f.text());
+      if (!isAppData(d)) throw new Error('bad');
+      if (!confirm(`バックアップ（記録${d.transactions.length}件）で、今のデータを置き換えますか？`)) return;
+      setData(() => d); toast('バックアップから復元しました');
+    } catch { toast('このファイルは読み込めませんでした'); }
+  };
+
+  return (
+    <div className="page">
+      <header className="topbar glass tint"><h1>設定</h1></header>
+      <div className="content settings">
+        {!saveOk && <p className="warn glass">この端末に保存できませんでした。プライベートブラウズを使っていないか確認してください。</p>}
+
+        <AttendanceSection />
+
+        <h2 className="section-title">給料日（勤務ノートの給料）</h2>
+        <div className="group glass">
+          <label className="row"><span className="row-label">締め日</span>
+            <select className="row-input" value={p.closingDay} onChange={(e) => setPayroll({ closingDay: +e.target.value })}>{dayOptions(true)}</select></label>
+          <label className="row"><span className="row-label">支給日</span>
+            <span className="row-pair">
+              <select className="row-input" value={p.payMonthOffset} onChange={(e) => setPayroll({ payMonthOffset: +e.target.value })}>{[0, 1, 2].map((n) => <option key={n} value={n}>{offsetLabel(n)}</option>)}</select>
+              <select className="row-input" value={p.payDay} onChange={(e) => setPayroll({ payDay: +e.target.value })}>{dayOptions(true)}</select>
+            </span></label>
+        </div>
+        <p className="hint">今の設定：{closeLabel(p.closingDay)}締め・{offsetLabel(p.payMonthOffset)}{closeLabel(p.payDay)}払い。勤務した日ごとに見込みを登録し、給料日にまとめて表示します。</p>
+
+        <h2 className="section-title">クレジットカード</h2>
+        <div className="group glass">
+          {data.cards.map((c) => (
+            <button key={c.id} className="row" onClick={() => setCard(c)}>
+              <span className="row-label"><i className="dot" style={{ background: c.color }} />{c.name}</span>
+              <span className="row-value">{closeLabel(c.closingDay)}締め・{offsetLabel(c.payMonthOffset)}{closeLabel(c.payDay)}払い</span>
+              <IconChevron />
+            </button>
+          ))}
+          <button className="row add" onClick={() => setCard({ id: '', name: '', color: CARD_COLORS[data.cards.length % CARD_COLORS.length], closingDay: 31, payDay: 27, payMonthOffset: 1 })}>＋ カードを追加</button>
+        </div>
+        <p className="hint">支払日が土日祝でも、決めた日付のまま表示します。</p>
+
+        <h2 className="section-title">カテゴリー</h2>
+        {(['expense', 'income'] as TxType[]).map((type) => (
+          <div key={type} className="group glass">
+            <span className="group-title">{type === 'expense' ? '支出' : '収入'}</span>
+            {data.categories.filter((c) => c.type === type).map((c) => (
+              <button key={c.id} className="row" onClick={() => setCat(c)}>
+                <span className="row-label"><i className="dot" style={{ background: c.color }} />{c.name}</span>
+                <span className="row-value">{data.transactions.filter((t) => t.categoryId === c.id).length}件</span>
+                <IconChevron />
+              </button>
+            ))}
+            <button className="row add" onClick={() => setCat({ id: '', name: '', type, color: CAT_COLORS[data.categories.length % CAT_COLORS.length] })}>＋ カテゴリーを追加</button>
+          </div>
+        ))}
+
+        <h2 className="section-title">バックアップ</h2>
+        <div className="group glass">
+          <button className="row" onClick={exportData}><span className="row-label">バックアップを書き出す</span><span className="row-value">JSON</span></button>
+          <button className="row" onClick={() => fileRef.current?.click()}><span className="row-label">バックアップから復元</span></button>
+          <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) importData(f); e.target.value = ''; }} />
+        </div>
+        <p className="hint">データはこの端末のブラウザだけに保存されます。ホーム画面に追加して使い、ときどき書き出しておくと安心です。</p>
+      </div>
+
+      {card && <CardEditor card={card} onClose={() => setCard(null)} />}
+      {cat && <CategoryEditor cat={cat} onClose={() => setCat(null)} />}
+    </div>
+  );
+}
+
+function AttendanceSection() {
+  const { data, setData } = useApp();
+  const { configured, email, busy, sync, login, logout } = useAttendance();
+  const [mail, setMail] = useState('');
+  const [pw, setPw] = useState('');
+  const [err, setErr] = useState<string | null>(null);
+  const [adv, setAdv] = useState(false);
+  const a = data.attendance;
+  const attCount = data.transactions.filter((t) => t.source === 'attendance').length;
+
+  return (
+    <>
+      <h2 className="section-title">勤務ノートとの連携</h2>
+      <div className="group glass pad">
+        {!configured ? <p className="hint">接続先が未設定です。下の「接続先」から設定してください。</p> : email ? (
+          <>
+            <p className="status-line"><i className="dot ok" />{email} で連携中</p>
+            <p className="hint">最終取り込み：{a.lastSync ? new Date(a.lastSync).toLocaleString('ja-JP') : 'まだ'}・登録済み {attCount}日分{a.lastError ? `・エラー：${a.lastError}` : ''}</p>
+            <div className="btn-row">
+              <button className="primary-btn small" disabled={busy} onClick={() => sync()}>{busy ? '取り込み中…' : '今すぐ取り込む'}</button>
+              <button className="glass-btn" onClick={logout}>ログアウト</button>
+            </div>
+          </>
+        ) : (
+          <form className="login" onSubmit={async (e) => { e.preventDefault(); setErr(null); const r = await login(mail, pw); if (r) setErr(r); else setPw(''); }}>
+            <p className="hint">勤務ノートと同じアカウントでログインすると、勤務した日ごとの給料（見込み）が収入に自動で入ります。勤務ノートのデータは読み取るだけです。</p>
+            <input type="email" autoComplete="username" placeholder="メールアドレス" value={mail} onChange={(e) => setMail(e.target.value)} required />
+            <input type="password" autoComplete="current-password" placeholder="パスワード" value={pw} onChange={(e) => setPw(e.target.value)} required />
+            {err && <p className="err">{err}</p>}
+            <button className="primary-btn small" disabled={busy}>ログイン</button>
+          </form>
+        )}
+        <button className="link-btn" onClick={() => setAdv((v) => !v)}>接続先 {adv ? '▲' : '▼'}</button>
+        {adv && (
+          <div className="login">
+            <input placeholder="Supabase Project URL" value={a.url} onChange={(e) => setData((d) => ({ ...d, attendance: { ...d.attendance, url: e.target.value.trim() } }))} />
+            <input placeholder="公開用キー（anon key）" value={a.anonKey} onChange={(e) => setData((d) => ({ ...d, attendance: { ...d.attendance, anonKey: e.target.value.trim() } }))} />
+            <p className="hint">勤務ノートの .env.local と同じ値です。</p>
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
+
+function CardEditor({ card, onClose }: { card: Card; onClose: () => void }) {
+  const { data, setData, toast } = useApp();
+  const [c, setC] = useState(card);
+  const isNew = !card.id;
+  const used = data.transactions.filter((t) => t.method === card.id).length;
+  const sample = payDateFor(c, today());
+  const saveCard = () => {
+    if (!c.name.trim()) return;
+    setData((d) => ({ ...d, cards: isNew ? [...d.cards, { ...c, id: uid(), name: c.name.trim() }] : d.cards.map((x) => (x.id === c.id ? { ...c, name: c.name.trim() } : x)) }));
+    onClose();
+  };
+  const remove = () => {
+    if (!confirm(used ? `このカードの支出${used}件は「現金」に変わります。削除しますか？` : 'このカードを削除しますか？')) return;
+    setData((d) => ({ ...d, cards: d.cards.filter((x) => x.id !== card.id), transactions: d.transactions.map((t) => (t.method === card.id ? { ...t, method: 'cash' } : t)) }));
+    toast('カードを削除しました'); onClose();
+  };
+  return (
+    <Sheet open onClose={onClose} title={isNew ? 'カードを追加' : 'カードを編集'} actions={<button className="glass-btn" disabled={!c.name.trim()} onClick={saveCard}>保存</button>}>
+      <div className="group glass">
+        <label className="row"><span className="row-label">名前</span><input className="row-input" placeholder="〇〇カード" value={c.name} onChange={(e) => setC({ ...c, name: e.target.value })} /></label>
+        <label className="row"><span className="row-label">締め日</span><select className="row-input" value={c.closingDay} onChange={(e) => setC({ ...c, closingDay: +e.target.value })}>{dayOptions(true)}</select></label>
+        <label className="row"><span className="row-label">支払日</span>
+          <span className="row-pair">
+            <select className="row-input" value={c.payMonthOffset} onChange={(e) => setC({ ...c, payMonthOffset: +e.target.value })}>{[0, 1, 2].map((n) => <option key={n} value={n}>{offsetLabel(n)}</option>)}</select>
+            <select className="row-input" value={c.payDay} onChange={(e) => setC({ ...c, payDay: +e.target.value })}>{dayOptions(true)}</select>
+          </span></label>
+      </div>
+      <div className="swatches">{CARD_COLORS.map((col) => <button key={col} aria-label={col} className={c.color === col ? 'on' : ''} style={{ background: col }} onClick={() => setC({ ...c, color: col })} />)}</div>
+      <p className="hint">例：今日使うと {fmtMDW(sample)} に引き落とし</p>
+      {!isNew && <button className="danger-btn" onClick={remove}>このカードを削除</button>}
+    </Sheet>
+  );
+}
+
+function CategoryEditor({ cat, onClose }: { cat: Category; onClose: () => void }) {
+  const { data, setData, toast } = useApp();
+  const [c, setC] = useState(cat);
+  const isNew = !cat.id;
+  const used = data.transactions.filter((t) => t.categoryId === cat.id).length;
+  const fixed = ['kyuryo', 'kyuryo-adj'].includes(cat.id);
+  const fallback = data.categories.find((x) => x.type === cat.type && x.id !== cat.id && !['kyuryo', 'kyuryo-adj'].includes(x.id));
+  const saveCat = () => {
+    if (!c.name.trim()) return;
+    setData((d) => ({ ...d, categories: isNew ? [...d.categories, { ...c, id: uid(), name: c.name.trim() }] : d.categories.map((x) => (x.id === c.id ? { ...c, name: c.name.trim() } : x)) }));
+    onClose();
+  };
+  const remove = () => {
+    if (!fallback) return;
+    if (!confirm(used ? `このカテゴリーの記録${used}件は「${fallback.name}」に移ります。削除しますか？` : 'このカテゴリーを削除しますか？')) return;
+    setData((d) => ({ ...d, categories: d.categories.filter((x) => x.id !== cat.id), transactions: d.transactions.map((t) => (t.categoryId === cat.id ? { ...t, categoryId: fallback.id } : t)) }));
+    toast('カテゴリーを削除しました'); onClose();
+  };
+  return (
+    <Sheet open onClose={onClose} title={isNew ? 'カテゴリーを追加' : 'カテゴリーを編集'} actions={<button className="glass-btn" disabled={!c.name.trim()} onClick={saveCat}>保存</button>}>
+      <div className="group glass">
+        <label className="row"><span className="row-label">名前</span><input className="row-input" value={c.name} onChange={(e) => setC({ ...c, name: e.target.value })} autoFocus={isNew} /></label>
+      </div>
+      <div className="swatches">{CAT_COLORS.map((col) => <button key={col} aria-label={col} className={c.color === col ? 'on' : ''} style={{ background: col }} onClick={() => setC({ ...c, color: col })} />)}</div>
+      {!isNew && !fixed && fallback && <button className="danger-btn" onClick={remove}>このカテゴリーを削除</button>}
+      {fixed && <p className="hint">勤務ノートの給料で使うため削除できません（名前と色は変えられます）。</p>}
+    </Sheet>
+  );
+}
