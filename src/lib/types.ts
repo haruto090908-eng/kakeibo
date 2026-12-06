@@ -51,4 +51,5 @@ export type AppData = {
   theme?: string;
   themeChosen?: boolean;
   cardOrderV2?: boolean;
+  incomeV2?: boolean;
 };

@@ -7,13 +7,13 @@ import { Sheet } from './Sheet';
 import { CAT_COLORS, uid } from '../lib/store';
 import { IconChevron } from './Icons';
 
-export function TxForm({ initial, onDone }: { initial?: Transaction | null; onDone?: () => void }) {
+export function TxForm({ initial, onDone, defaultDate }: { initial?: Transaction | null; onDone?: () => void; defaultDate?: string }) {
   const { data, setData, upsertTx, deleteTx, toast, setTab } = useApp();
   const [type, setType] = useState<TxType>(initial?.type ?? 'expense');
   const [amount, setAmount] = useState(initial ? String(initial.amount) : '');
-  const [date, setDate] = useState(initial?.date ?? today());
+  const [date, setDate] = useState(initial?.date ?? defaultDate ?? today());
   const [memo, setMemo] = useState(initial?.memo ?? '');
-  const firstCat = (t: TxType) => data.categories.find((c) => c.type === t && c.id !== 'kyuryo-adj')?.id ?? '';
+  const firstCat = (t: TxType) => (data.categories.find((c) => c.type === t && c.id !== 'kyuryo-adj' && c.id !== data.payroll.categoryId) ?? data.categories.find((c) => c.type === t))?.id ?? '';
   const [categoryId, setCategoryId] = useState(initial?.categoryId ?? firstCat('expense'));
   const [method, setMethod] = useState(initial?.method ?? 'cash');
   const [picker, setPicker] = useState(false);

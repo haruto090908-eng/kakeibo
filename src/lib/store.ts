@@ -24,8 +24,10 @@ export function defaultData(): AppData {
       { id: 'kaimono', name: '買い物', type: 'expense', color: '#5c8ae6' },
       { id: 'kotsu', name: '交通費', type: 'expense', color: '#b07cd8' },
       { id: 'sonota', name: 'その他', type: 'expense', color: '#9a8478' },
-      { id: 'kyuryo', name: '給料', type: 'income', color: '#4fb3bf' },
-      { id: 'kyuryo-adj', name: '給料（差額）', type: 'income', color: '#6c8a91' },
+      { id: 'kyuryo', name: 'Shopify', type: 'income', color: '#4fb3bf' },
+      { id: 'kyuryo-adj', name: 'Shopify（差額）', type: 'income', color: '#6c8a91' },
+      { id: 'stem', name: 'ステム', type: 'income', color: '#5c8ae6' },
+      { id: 'cafe', name: 'カフェ', type: 'income', color: '#c08a5a' },
       { id: 'income-other', name: 'その他収入', type: 'income', color: '#a3a847' },
     ],
     theme: 'white',
@@ -45,6 +47,16 @@ export function load(): AppData {
         const pi = d.cards.findIndex((c) => c.id === 'paypay'), li = d.cards.findIndex((c) => c.id === 'lumine');
         if (pi >= 0 && li > pi) { const [l] = d.cards.splice(li, 1); d.cards.splice(pi, 0, l); }
         d.cardOrderV2 = true;
+      }
+      if (!d.incomeV2 && Array.isArray(d.categories)) {
+        for (const c of d.categories) {
+          if (c.id === 'kyuryo' && c.name === '給料') c.name = 'Shopify';
+          if (c.id === 'kyuryo-adj' && c.name === '給料（差額）') c.name = 'Shopify（差額）';
+        }
+        const at = d.categories.findIndex((c) => c.id === 'income-other');
+        const add = [{ id: 'stem', name: 'ステム', type: 'income' as const, color: '#5c8ae6' }, { id: 'cafe', name: 'カフェ', type: 'income' as const, color: '#c08a5a' }].filter((c) => !d.categories.some((x) => x.id === c.id));
+        d.categories.splice(at >= 0 ? at : d.categories.length, 0, ...add);
+        d.incomeV2 = true;
       }
       if (!d.themeChosen && (!d.theme || d.theme === 'teal')) d.theme = 'white';
       return { ...base, ...d, payroll: { ...base.payroll, ...d.payroll }, attendance: { ...base.attendance, ...d.attendance, url: d.attendance?.url || base.attendance.url, anonKey: d.attendance?.anonKey || base.attendance.anonKey } };

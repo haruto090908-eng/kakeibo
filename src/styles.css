@@ -289,6 +289,10 @@ input[type="date"].row-input { flex: none; }
 .day { padding: 4px 0; overflow: hidden; scroll-margin-top: 90px; transition: box-shadow 0.3s; }
 .day.sel { box-shadow: var(--glass-shadow), 0 0 0 2px var(--accent); }
 .day h3 { margin: 0; padding: 8px 16px 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.day-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.add-day { height: 32px; padding: 0 14px; border-radius: 999px; font-size: 13px; font-weight: 700; color: #fff;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--cta) 82%, #fff), var(--cta)); box-shadow: inset 0 1px 0 rgba(255,255,255,.55), 0 4px 12px color-mix(in srgb, var(--cta) 30%, transparent); }
+.day-empty { margin: 0; padding: 8px 16px 14px; font-size: 14px; color: var(--muted); }
 .tx-row, .event-row { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 50px; padding: 6px 16px; text-align: left; }
 .tx-row + .tx-row, .event-row + .tx-row, .event-row + .event-row { border-top: 1px solid var(--line); }
 .tx-row.income { background: color-mix(in srgb, var(--income) 10%, transparent); }

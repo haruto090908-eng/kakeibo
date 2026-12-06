@@ -19,7 +19,7 @@ export function mergeAttendance(txs: Transaction[], days: PayDay[], categoryId: 
   }
   for (const [id, w] of want) {
     added++;
-    out.push({ id, type: 'income', amount: w.amount, date: w.date, categoryId, memo: '勤務ノート', method: 'cash', source: 'attendance', estimated: true, createdAt: now });
+    out.push({ id, type: 'income', amount: w.amount, date: w.date, categoryId, memo: '勤務ノート（見込み）', method: 'cash', source: 'attendance', estimated: true, createdAt: now });
   }
   return { txs: out, added, updated, removed };
 }

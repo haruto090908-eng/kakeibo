@@ -8,6 +8,7 @@ import { Upcoming } from '../components/Upcoming';
 import type { Transaction } from '../lib/types';
 import type { Payday } from '../lib/billing';
 import { PaydaySheet } from '../components/PaydaySheet';
+import { TxForm } from '../components/TxForm';
 
 const WD = ['日', '月', '火', '水', '木', '金', '土'];
 const short = (n: number) => n.toLocaleString('ja-JP');
@@ -20,6 +21,7 @@ export function CalendarTab() {
   const [search, setSearch] = useState(false);
   const [q, setQ] = useState('');
   const [payday, setPayday] = useState<Payday | null>(null);
+  const [addDate, setAddDate] = useState<string | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const prefix = `${ym.y}-${String(ym.m).padStart(2, '0')}`;
 
@@ -50,16 +52,14 @@ export function CalendarTab() {
   }, [ym]);
 
   const listDates = useMemo(() => {
+    if (selected) return [selected];
     const s = new Set<string>([...month.byDate.keys(), ...month.mBills.map((b) => b.payDate), ...month.mPays.map((p) => p.payDate)]);
     return [...s].sort().reverse();
-  }, [month]);
+  }, [month, selected]);
 
   const move = (n: number) => { setYm((v) => addMonths(v.y, v.m, n)); setSelected(null); listRef.current?.scrollTo({ top: 0 }); };
-  const pick = (date: string) => {
-    setSelected(date);
-    const el = document.getElementById(`day-${date}`);
-    el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  };
+  // tap a day: show only that day below (no scrolling); tap it again: back to the whole month
+  const pick = (date: string) => setSelected((cur) => (cur === date ? null : date));
 
   const results = useMemo(() => {
     const k = q.trim().toLowerCase();
@@ -121,7 +121,7 @@ export function CalendarTab() {
         </section>
 
         <section className="day-list">
-          {listDates.length === 0 && <p className="empty glass">この月の記録はまだありません</p>}
+          {!selected && listDates.length === 0 && <p className="empty glass">この月の記録はまだありません</p>}
           {listDates.map((date) => {
             const d = month.byDate.get(date);
             const db = month.mBills.filter((b) => b.payDate === date);
@@ -129,11 +129,15 @@ export function CalendarTab() {
             const txs = (d?.txs ?? []).slice().sort((a, b) => (a.type === b.type ? b.createdAt - a.createdAt : a.type === 'income' ? -1 : 1));
             return (
               <div key={date} id={`day-${date}`} className={`day glass ${selected === date ? 'sel' : ''}`}>
-                <h3>{fmtLong(date)}</h3>
+                <h3 className="day-head">
+                  <span>{fmtLong(date)}</span>
+                  {selected === date && <button className="add-day" onClick={() => setAddDate(date)}>＋ この日に追加</button>}
+                </h3>
+                {selected === date && !d && !pd && db.length === 0 && <p className="day-empty">記録はありません</p>}
                 {pd && (
                   <button className="event-row ev-pay" onClick={() => setPayday(pd)}>
                     <i className="mark pay">給</i>
-                    <span>給料日 <small>{pd.hasAdjust ? '確定' : '見込み・タップで振込額を入力'}</small></span>
+                    <span>Shopify 給料日 <small>{pd.hasAdjust ? '確定' : '見込み・タップで振込額を入力'}</small></span>
                     <b>{yen(pd.estimate + pd.adjust)}</b>
                   </button>
                 )}
@@ -152,6 +156,9 @@ export function CalendarTab() {
       </div>
 
       <PaydaySheet payday={payday} onClose={() => setPayday(null)} />
+      <Sheet open={!!addDate} onClose={() => setAddDate(null)} title={addDate ? `${fmtLong(addDate)}に追加` : ''}>
+        {addDate && <TxForm key={addDate} defaultDate={addDate} onDone={() => setAddDate(null)} />}
+      </Sheet>
       <Sheet open={search} onClose={() => setSearch(false)} title="検索">
         <input className="search-input" autoFocus placeholder="カテゴリー・メモ・カード・金額" value={q} onChange={(e) => setQ(e.target.value)} />
         <div className="search-results">

@@ -21,13 +21,13 @@ export function PaydaySheet({ payday, onClose }: { payday: Payday | null; onClos
     onClose();
   };
   return (
-    <Sheet open onClose={onClose} title="給料日">
+    <Sheet open onClose={onClose} title="Shopify 給料日">
       <div className="bill-detail-head">
         <div><small>給料日</small><b>{fmtMDW(payday.payDate)}</b></div>
         <div><small>対象期間</small><b>{fmtMD(payday.start)}〜{fmtMD(payday.closing)}</b></div>
         <div><small>見込み</small><b className="inc">{yen(payday.estimate)}</b></div>
       </div>
-      <p className="hint">勤務ノートの勤務 {payday.items.length}日分の目安（控除前）です。実際の振込額を入れると、差額を「給料（差額）」として記録します。</p>
+      <p className="hint">勤務ノートの勤務 {payday.items.length}日分の目安（控除前）です。実際の振込額を入れると、差額を「Shopify（差額）」として記録します。</p>
       <label className="amount glass income">
         <span className="yen-mark">¥</span>
         <input inputMode="numeric" placeholder={payday.estimate.toLocaleString('ja-JP')} aria-label="実際の振込額"

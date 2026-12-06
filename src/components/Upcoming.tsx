@@ -8,7 +8,7 @@ export function Upcoming({ days = 7 }: { days?: number }) {
     ...bills.filter((b) => b.payDate >= todayStr && diffDays(todayStr, b.payDate) <= days)
       .map((b) => ({ key: `${b.card.id}|${b.payDate}`, date: b.payDate, color: b.card.color, label: b.card.name, amount: b.amount, kind: 'bill' as const })),
     ...paydays.filter((p) => p.payDate >= todayStr && diffDays(todayStr, p.payDate) <= days)
-      .map((p) => ({ key: `pay|${p.payDate}`, date: p.payDate, color: 'var(--income)', label: '給料日', amount: p.estimate + p.adjust, kind: 'pay' as const })),
+      .map((p) => ({ key: `pay|${p.payDate}`, date: p.payDate, color: 'var(--income)', label: 'Shopify 給料日', amount: p.estimate + p.adjust, kind: 'pay' as const })),
   ].sort((a, b) => a.date.localeCompare(b.date));
   if (!items.length) return null;
   return (

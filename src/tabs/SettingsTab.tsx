@@ -68,7 +68,7 @@ export function SettingsTab() {
 
         <AttendanceSection />
 
-        <h2 className="section-title">給料日（勤務ノートの給料）</h2>
+        <h2 className="section-title">Shopifyの給料日（勤務ノート）</h2>
         <div className="group glass">
           <label className="row"><span className="row-label">締め日</span>
             <select className="row-input" value={p.closingDay} onChange={(e) => setPayroll({ closingDay: +e.target.value })}>{dayOptions(true)}</select></label>
@@ -78,7 +78,7 @@ export function SettingsTab() {
               <select className="row-input" value={p.payDay} onChange={(e) => setPayroll({ payDay: +e.target.value })}>{dayOptions(true)}</select>
             </span></label>
         </div>
-        <p className="hint">今の設定：{closeLabel(p.closingDay)}締め・{offsetLabel(p.payMonthOffset)}{closeLabel(p.payDay)}払い。勤務した日ごとに見込みを登録し、給料日にまとめて表示します。</p>
+        <p className="hint">今の設定：{closeLabel(p.closingDay)}締め・{offsetLabel(p.payMonthOffset)}{closeLabel(p.payDay)}払い。勤務ノートの勤務（Shopify）だけ、勤務した日ごとに見込みを自動登録し、給料日にまとめて表示します。ステム・カフェなどは、振り込まれた日に収入として入力してください。</p>
 
         <h2 className="section-title">クレジットカード</h2>
         <div className="group glass">
@@ -148,7 +148,7 @@ function AttendanceSection() {
           </>
         ) : (
           <form className="login" onSubmit={async (e) => { e.preventDefault(); setErr(null); const r = await login(mail, pw); if (r) setErr(r); else setPw(''); }}>
-            <p className="hint">勤務ノートと同じアカウントでログインすると、勤務した日ごとの給料（見込み）が収入に自動で入ります。勤務ノートのデータは読み取るだけです。</p>
+            <p className="hint">勤務ノートと同じアカウントでログインすると、勤務した日ごとのShopifyの給料（見込み）が収入に自動で入ります。勤務ノートのデータは読み取るだけです。</p>
             <input type="email" autoComplete="username" placeholder="メールアドレス" value={mail} onChange={(e) => setMail(e.target.value)} required />
             <input type="password" autoComplete="current-password" placeholder="パスワード" value={pw} onChange={(e) => setPw(e.target.value)} required />
             {err && <p className="err">{err}</p>}
