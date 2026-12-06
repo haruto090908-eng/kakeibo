@@ -38,8 +38,8 @@ export function PaymentsTab() {
 
   return (
     <div className="page">
-      <header className="topbar glass tint"><h1>支払い</h1></header>
-      <div className="content">
+      <div className="content no-bar">
+        <h1 className="page-title">支払い</h1>
         <div className="chips filter">
           <button className={`chip ${filter === 'all' ? 'on' : ''}`} onClick={() => setFilter('all')}>すべて</button>
           {data.cards.map((c) => (

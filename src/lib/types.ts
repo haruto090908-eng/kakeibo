@@ -48,4 +48,5 @@ export type AppData = {
   categories: Category[];
   payroll: PayrollSettings;
   attendance: AttendanceSettings;
+  theme?: string;
 };

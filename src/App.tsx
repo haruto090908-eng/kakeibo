@@ -9,6 +9,8 @@ import { IconCal, IconCard, IconChart, IconGear, IconPen } from './components/Ic
 import { Sheet } from './components/Sheet';
 import { TxForm } from './components/TxForm';
 import { useAttendance } from './useAttendance';
+import { useEffect } from 'react';
+import { applyTheme } from './lib/themes';
 
 const TABS: { id: TabId; label: string; icon: () => React.JSX.Element }[] = [
   { id: 'input', label: '入力', icon: IconPen },
@@ -19,8 +21,9 @@ const TABS: { id: TabId; label: string; icon: () => React.JSX.Element }[] = [
 ];
 
 function Shell() {
-  const { tab, setTab, toastMsg, editTx, openEdit } = useApp();
+  const { tab, setTab, toastMsg, editTx, openEdit, data } = useApp();
   useAttendance(true);
+  useEffect(() => applyTheme(data.theme), [data.theme]);
   const idx = TABS.findIndex((t) => t.id === tab);
   return (
     <div className="app">

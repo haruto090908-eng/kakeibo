@@ -7,6 +7,7 @@ import { payDateFor } from '../lib/billing';
 import { fmtMDW, today } from '../lib/dates';
 import { Sheet } from '../components/Sheet';
 import { IconChevron } from '../components/Icons';
+import { THEMES, themeById } from '../lib/themes';
 
 const dayOptions = (withEnd: boolean) => Array.from({ length: withEnd ? 31 : 31 }, (_, i) => i + 1).map((d) => (
   <option key={d} value={d}>{withEnd && d === 31 ? '月末' : `${d}日`}</option>
@@ -33,6 +34,16 @@ export function SettingsTab() {
   const importData = async (f: File) => {
     try {
       const d = JSON.parse(await f.text());
+      if (d && d.kakeiboImport === 1 && Array.isArray(d.transactions)) {
+        const incoming = d.transactions as AppData['transactions'];
+        const have = new Set(data.transactions.map((t) => t.id));
+        const add = incoming.filter((t) => t && typeof t.id === 'string' && typeof t.amount === 'number' && /^\d{4}-\d{2}-\d{2}$/.test(t.date) && !have.has(t.id));
+        if (!add.length) { toast('新しく追加する記録はありませんでした'); return; }
+        if (!confirm(`${f.name} から記録${add.length}件を追加しますか？（今のデータは残ります）`)) return;
+        setData((cur) => ({ ...cur, transactions: [...cur.transactions, ...add.map((t) => ({ ...t, createdAt: t.createdAt ?? Date.now() }))] }));
+        toast(`${add.length}件を追加しました`);
+        return;
+      }
       if (!isAppData(d)) throw new Error('bad');
       if (!confirm(`バックアップ（記録${d.transactions.length}件）で、今のデータを置き換えますか？`)) return;
       setData(() => d); toast('バックアップから復元しました');
@@ -41,9 +52,19 @@ export function SettingsTab() {
 
   return (
     <div className="page">
-      <header className="topbar glass tint"><h1>設定</h1></header>
-      <div className="content settings">
+      <div className="content settings no-bar">
+        <h1 className="page-title">設定</h1>
         {!saveOk && <p className="warn glass">この端末に保存できませんでした。プライベートブラウズを使っていないか確認してください。</p>}
+
+        <h2 className="section-title">テーマカラー</h2>
+        <div className="theme-grid glass">
+          {THEMES.map((t) => (
+            <button key={t.id} className={`theme-swatch ${themeById(data.theme).id === t.id ? 'on' : ''}`} onClick={() => setData((d) => ({ ...d, theme: t.id }))} aria-pressed={themeById(data.theme).id === t.id}>
+              <span className="theme-chip" style={{ background: `linear-gradient(135deg, ${t.b1}, ${t.b2})` }}><i style={{ background: t.accent }} /></span>
+              <small>{t.name}</small>
+            </button>
+          ))}
+        </div>
 
         <AttendanceSection />
 
@@ -90,10 +111,10 @@ export function SettingsTab() {
         <h2 className="section-title">バックアップ</h2>
         <div className="group glass">
           <button className="row" onClick={exportData}><span className="row-label">バックアップを書き出す</span><span className="row-value">JSON</span></button>
-          <button className="row" onClick={() => fileRef.current?.click()}><span className="row-label">バックアップから復元</span></button>
+          <button className="row" onClick={() => fileRef.current?.click()}><span className="row-label">ファイルから取り込む</span><span className="row-value">追加・復元</span></button>
           <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) importData(f); e.target.value = ''; }} />
         </div>
-        <p className="hint">データはこの端末のブラウザだけに保存されます。ホーム画面に追加して使い、ときどき書き出しておくと安心です。</p>
+        <p className="hint">データはこの端末のブラウザだけに保存されます。ホーム画面に追加して使い、ときどき書き出しておくと安心です。取り込むファイルが明細（追加用）なら今の記録に追加し、バックアップなら置き換えます。</p>
       </div>
 
       {card && <CardEditor card={card} onClose={() => setCard(null)} />}

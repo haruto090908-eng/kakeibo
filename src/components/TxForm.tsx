@@ -25,7 +25,7 @@ export function TxForm({ initial, onDone }: { initial?: Transaction | null; onDo
   const payDate = type === 'expense' && card && date ? payDateFor(card, date) : null;
   const isAttendance = initial?.source === 'attendance';
   const value = Number(amount.replace(/[^\d-]/g, ''));
-  const valid = Number.isFinite(value) && value !== 0 && (value > 0 || initial?.source === 'salary-adjust') && !!date && !!cat;
+  const valid = Number.isFinite(value) && value !== 0 && (value > 0 || initial?.source === 'salary-adjust' || (initial?.amount ?? 0) < 0) && !!date && !!cat;
 
   const switchType = (t: TxType) => { setType(t); if (cat?.type !== t) setCategoryId(firstCat(t)); };
 

@@ -28,6 +28,7 @@ export function defaultData(): AppData {
       { id: 'kyuryo-adj', name: '給料（差額）', type: 'income', color: '#6c8a91' },
       { id: 'income-other', name: 'その他収入', type: 'income', color: '#a3a847' },
     ],
+    theme: 'teal',
     payroll: { closingDay: 31, payDay: 20, payMonthOffset: 1, categoryId: 'kyuryo' },
     attendance: { url: import.meta.env.VITE_SUPABASE_URL ?? '', anonKey: import.meta.env.VITE_SUPABASE_ANON_KEY ?? '' },
   };
