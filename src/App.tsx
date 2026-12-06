@@ -28,6 +28,7 @@ function Shell() {
   return (
     <div className="app">
       <div className="backdrop" aria-hidden><i className="b1" /><i className="b2" /><i className="b3" /></div>
+      <div className="status-fade" aria-hidden />
       <main>
         {tab === 'input' && <InputTab />}
         {tab === 'calendar' && <CalendarTab />}

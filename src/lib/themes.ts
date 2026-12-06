@@ -19,6 +19,5 @@ export function applyTheme(id: string | undefined) {
   const s = document.documentElement.style;
   const vars: Record<string, string> = { accent: t.accent, 'accent-dark': t.accentDark, fill: t.fill, 'on-fill': t.onFill, b1: t.b1, b2: t.b2, b3: t.b3 };
   for (const [k, v] of Object.entries(vars)) s.setProperty(`--theme-${k}`, v);
-  const dark = window.matchMedia?.('(prefers-color-scheme: dark)').matches;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#14171b' : '#f7f8fa');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#fbfbfc');
 }
