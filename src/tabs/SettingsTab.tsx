@@ -7,7 +7,7 @@ import { payDateFor } from '../lib/billing';
 import { fmtMDW, today } from '../lib/dates';
 import { Sheet } from '../components/Sheet';
 import { IconChevron } from '../components/Icons';
-import { THEMES, themeById } from '../lib/themes';
+import { GLASS_DEFAULT, GLASS_PRESETS, THEMES, themeById } from '../lib/themes';
 
 const dayOptions = (withEnd: boolean) => Array.from({ length: withEnd ? 31 : 31 }, (_, i) => i + 1).map((d) => (
   <option key={d} value={d}>{withEnd && d === 31 ? '月末' : `${d}日`}</option>
@@ -65,6 +65,8 @@ export function SettingsTab() {
             </button>
           ))}
         </div>
+
+        <GlassSection />
 
         <AttendanceSection />
 
@@ -264,5 +266,38 @@ function JobEditor({ job, onClose }: { job: Job; onClose: () => void }) {
       {j.auto && <p className="hint">勤務ノートの勤務から見込みを自動で計算するバイトです。</p>}
       {!isNew && !j.auto && <button className="danger-btn" onClick={remove}>このバイトを削除</button>}
     </Sheet>
+  );
+}
+
+function GlassSection() {
+  const { data, setData } = useApp();
+  const g = { ...GLASS_DEFAULT, ...data.glass };
+  const set = (patch: Partial<typeof g>) => setData((d) => ({ ...d, glass: { ...GLASS_DEFAULT, ...d.glass, ...patch } }));
+  const rows: { key: keyof typeof g; label: string; min: number; max: number; step: number; show: (v: number) => string }[] = [
+    { key: 'opacity', label: '不透明度', min: 0.1, max: 0.95, step: 0.01, show: (v) => `${Math.round(v * 100)}%` },
+    { key: 'blur', label: 'ぼかし', min: 0, max: 48, step: 1, show: (v) => `${v}` },
+    { key: 'shine', label: '光沢', min: 0, max: 1.6, step: 0.05, show: (v) => `${Math.round(v * 100)}%` },
+    { key: 'wash', label: '背景の色', min: 0, max: 2, step: 0.05, show: (v) => `${Math.round(v * 100)}%` },
+  ];
+  const same = (a: typeof g, b: typeof g) => (Object.keys(a) as (keyof typeof g)[]).every((k) => Math.abs(a[k] - b[k]) < 1e-6);
+  return (
+    <>
+      <h2 className="section-title">リキッドグラス</h2>
+      <div className="glass glass-tune">
+        <div className="tune-presets">
+          {GLASS_PRESETS.map((p) => (
+            <button key={p.name} className={`chip ${same(g, p.g) ? 'on' : ''}`} onClick={() => set(p.g)}>{p.name}</button>
+          ))}
+        </div>
+        {rows.map((r) => (
+          <label key={r.key} className="tune-row">
+            <span>{r.label}</span>
+            <input type="range" min={r.min} max={r.max} step={r.step} value={g[r.key]} onChange={(e) => set({ [r.key]: Number(e.target.value) })} />
+            <output>{r.show(g[r.key])}</output>
+          </label>
+        ))}
+      </div>
+      <p className="hint">動かすとすぐ、この画面のカードにも反映されます。「不透明度」を下げると背景が透け、「ぼかし」を上げるとすりガラスのようになります。</p>
+    </>
   );
 }

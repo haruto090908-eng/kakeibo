@@ -10,7 +10,7 @@ import { Sheet } from './components/Sheet';
 import { TxForm } from './components/TxForm';
 import { useAttendance } from './useAttendance';
 import { useEffect } from 'react';
-import { applyTheme } from './lib/themes';
+import { applyGlass, applyTheme } from './lib/themes';
 
 const TABS: { id: TabId; label: string; icon: () => React.JSX.Element }[] = [
   { id: 'input', label: '入力', icon: IconPen },
@@ -24,6 +24,7 @@ function Shell() {
   const { tab, setTab, toastMsg, editTx, openEdit, data } = useApp();
   useAttendance(true);
   useEffect(() => applyTheme(data.theme), [data.theme]);
+  useEffect(() => applyGlass(data.glass), [data.glass]);
   const idx = TABS.findIndex((t) => t.id === tab);
   return (
     <div className="app">

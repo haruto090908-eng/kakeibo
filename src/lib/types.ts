@@ -51,6 +51,9 @@ export type SalaryRecord = { estimate?: number; actual?: number };
 /** Shopify pay per work day, from 勤務ノート. Not income by itself: it is summed into the payday. */
 export type ShopifyDay = { date: string; regularMinutes: number; nightMinutes: number; amount: number };
 
+/** Liquid glass look: opacity 0-1, blur px, shine 0-1, wash (background colour strength) 0-2 */
+export type GlassSettings = { opacity: number; blur: number; shine: number; wash: number };
+
 export type AttendanceSettings = {
   url: string;
   anonKey: string;
@@ -69,6 +72,7 @@ export type AppData = {
   shopifyDays: ShopifyDay[];
   attendance: AttendanceSettings;
   theme?: string;
+  glass?: GlassSettings;
   bank?: { balance: number; date: string; buffer: number };
   themeChosen?: boolean;
   cardOrderV2?: boolean;

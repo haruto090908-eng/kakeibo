@@ -12,6 +12,25 @@ export const THEMES: Theme[] = [
   { id: 'teal', name: 'ティール', accent: '#3d5f66', cta: '#3d5f66', b1: '#8fd3c7', b2: '#f2b5a7' },
 ];
 
+import type { GlassSettings } from './types';
+
+export const GLASS_DEFAULT: GlassSettings = { opacity: 0.5, blur: 24, shine: 1, wash: 1 };
+export const GLASS_PRESETS: { name: string; g: GlassSettings }[] = [
+  { name: '標準', g: GLASS_DEFAULT },
+  { name: '透明感', g: { opacity: 0.28, blur: 14, shine: 1.2, wash: 1.3 } },
+  { name: 'すりガラス', g: { opacity: 0.6, blur: 36, shine: 0.7, wash: 1 } },
+  { name: 'くっきり', g: { opacity: 0.85, blur: 10, shine: 0.4, wash: 0.6 } },
+];
+
+export function applyGlass(g: GlassSettings | undefined) {
+  const v = { ...GLASS_DEFAULT, ...g };
+  const s = document.documentElement.style;
+  s.setProperty('--g-alpha', String(v.opacity));
+  s.setProperty('--g-blur', `${v.blur}px`);
+  s.setProperty('--g-shine', String(v.shine));
+  s.setProperty('--g-wash', String(v.wash));
+}
+
 export const themeById = (id: string | undefined) => THEMES.find((t) => t.id === id) ?? THEMES[0];
 
 export function applyTheme(id: string | undefined) {
