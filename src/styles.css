@@ -50,6 +50,12 @@ button:disabled { opacity: 0.45; cursor: default; }
   filter: blur(10px);
 }
 .backdrop i { display: none; }
+/* iOS paints the status-bar area plain white; fade the wash into white toward the top so there is no line */
+.top-blend {
+  position: fixed; top: 0; left: 0; right: 0; z-index: -1; pointer-events: none;
+  height: calc(env(safe-area-inset-top) + 120px);
+  background: linear-gradient(to bottom, #fff 0%, rgba(255, 255, 255, 0.85) 30%, rgba(255, 255, 255, 0) 100%);
+}
 
 /* ===== Liquid glass material ===== */
 .glass {
