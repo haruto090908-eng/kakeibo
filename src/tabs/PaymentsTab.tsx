@@ -5,6 +5,7 @@ import { addMonths, diffDays, fmtMD, fmtMDW, parse, yen } from '../lib/dates';
 import { Sheet } from '../components/Sheet';
 import { TxRow } from '../components/TxRow';
 import { IconChevron } from '../components/Icons';
+import { BankCheck } from '../components/BankCheck';
 
 const keyOf = (b: Bill) => `${b.card.id}|${b.payDate}`;
 
@@ -66,6 +67,8 @@ export function PaymentsTab() {
             <div><small>来月（{nm.m}月）の合計</small><b>{yen(sumMonth(nmKey))}</b></div>
           </div>
         </section>
+
+        <BankCheck />
 
         <h2 className="section-title">引き落とし予定</h2>
         {upcoming.length === 0 && <p className="empty glass">カードでの支出を入力すると、ここに予定が出ます</p>}

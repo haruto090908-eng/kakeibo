@@ -1,0 +1,68 @@
+import type { Bill, Payday } from './billing';
+import type { Transaction } from './types';
+
+export type BankSettings = { balance: number; date: string; buffer: number };
+
+export type FlowEvent = {
+  date: string;
+  kind: 'bill' | 'payday' | 'income';
+  label: string;
+  amount: number;        // + deposit, - debit
+  estimated: boolean;    // amount is not confirmed yet
+  color?: string;
+  after: number;         // balance after this event
+};
+
+export type CheckResult = {
+  events: FlowEvent[];
+  lowest: number;
+  lowestDate: string | null;
+  firstShort: FlowEvent | null;   // first debit that takes the balance below 0
+  firstBelowBuffer: FlowEvent | null;
+  needed: number;                 // deposit needed by firstShort.date to stay >= 0
+  reliesOnEstimate: boolean;      // stays >= 0 only thanks to unconfirmed income
+  status: 'ok' | 'warn' | 'danger';
+};
+
+/**
+ * Walk the bank balance forward through upcoming card debits and salary deposits (one account).
+ * Conservative: a debit on the balance date counts (it may not have left yet); a deposit on that date does not.
+ * On the same day, debits are applied before deposits.
+ */
+export function checkBalance(bank: BankSettings, bills: Bill[], paydays: Payday[], txs: Transaction[]): CheckResult {
+  const ev: Omit<FlowEvent, 'after'>[] = [];
+  for (const b of bills) {
+    if (b.payDate < bank.date) continue;
+    ev.push({ date: b.payDate, kind: 'bill', label: `${b.card.name} 引き落とし`, amount: -b.amount, estimated: b.status !== 'confirmed', color: b.card.color });
+  }
+  for (const p of paydays) {
+    if (p.payDate <= bank.date) continue;
+    const amt = p.estimate + p.adjust;
+    if (amt !== 0) ev.push({ date: p.payDate, kind: 'payday', label: 'Shopify 給料', amount: amt, estimated: !p.hasAdjust });
+  }
+  for (const t of txs) {
+    if (t.type !== 'income' || t.source || t.date <= bank.date) continue;
+    ev.push({ date: t.date, kind: 'income', label: t.memo ? `入金（${t.memo}）` : '入金', amount: t.amount, estimated: !!t.estimated });
+  }
+  ev.sort((a, b) => a.date.localeCompare(b.date) || a.amount - b.amount);
+
+  let bal = bank.balance, confirmedBal = bank.balance;
+  let lowest = bal, lowestDate: string | null = null, needed = 0, reliesOnEstimate = false;
+  let firstShort: FlowEvent | null = null, firstBelowBuffer: FlowEvent | null = null;
+  const events: FlowEvent[] = [];
+  for (const e of ev) {
+    bal += e.amount;
+    if (!(e.amount > 0 && e.estimated)) confirmedBal += e.amount;
+    const fe = { ...e, after: bal };
+    events.push(fe);
+    if (bal < lowest) { lowest = bal; lowestDate = e.date; }
+    if (e.amount < 0) {
+      if (bal < 0 && !firstShort) { firstShort = fe; }
+      if (bal < 0) needed = Math.max(needed, -bal);
+      if (bal < bank.buffer && !firstBelowBuffer) firstBelowBuffer = fe;
+      if (bal >= 0 && confirmedBal < 0) reliesOnEstimate = true;
+    }
+  }
+  const status = firstShort ? 'danger' : firstBelowBuffer || reliesOnEstimate ? 'warn' : 'ok';
+  return { events, lowest, lowestDate, firstShort, firstBelowBuffer, needed, reliesOnEstimate, status };
+}

@@ -49,6 +49,7 @@ export type AppData = {
   payroll: PayrollSettings;
   attendance: AttendanceSettings;
   theme?: string;
+  bank?: { balance: number; date: string; buffer: number };
   themeChosen?: boolean;
   cardOrderV2?: boolean;
   incomeV2?: boolean;
