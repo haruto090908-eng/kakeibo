@@ -1,14 +1,15 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { AppData, Transaction } from './lib/types';
 import { load, save, uid } from './lib/store';
-import { buildBills, buildPaydays, type Bill, type Payday } from './lib/billing';
+import { buildBills, type Bill } from './lib/billing';
+import { buildDeposits, type Deposit } from './lib/salary';
 import { today } from './lib/dates';
 
 type Ctx = {
   data: AppData;
   setData: (fn: (d: AppData) => AppData) => void;
   bills: Bill[];
-  paydays: Payday[];
+  deposits: Deposit[];
   todayStr: string;
   upsertTx: (t: Omit<Transaction, 'id' | 'createdAt'> & { id?: string }) => Transaction;
   deleteTx: (id: string) => void;
@@ -67,9 +68,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const deleteTx = useCallback((id: string) => setDataRaw((d) => ({ ...d, transactions: d.transactions.filter((t) => t.id !== id) })), []);
 
   const bills = useMemo(() => buildBills(data.cards, data.transactions, todayStr), [data.cards, data.transactions, todayStr]);
-  const paydays = useMemo(() => buildPaydays(data.payroll, data.transactions), [data.payroll, data.transactions]);
+  const deposits = useMemo(() => buildDeposits(data.jobs, data.salaries, data.shopifyDays), [data.jobs, data.salaries, data.shopifyDays]);
 
-  const value: Ctx = { data, setData, bills, paydays, todayStr, upsertTx, deleteTx, toast, toastMsg, saveOk, editTx, openEdit: setEditTx, billFocus, focusBill: setBillFocus, tab, setTab };
+  const value: Ctx = { data, setData, bills, deposits, todayStr, upsertTx, deleteTx, toast, toastMsg, saveOk, editTx, openEdit: setEditTx, billFocus, focusBill: setBillFocus, tab, setTab };
   return <AppCtx.Provider value={value}>{children}</AppCtx.Provider>;
 }
 

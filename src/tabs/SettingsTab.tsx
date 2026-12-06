@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react';
 import { useApp } from '../state';
 import { useAttendance } from '../useAttendance';
-import type { AppData, Card, Category, TxType } from '../lib/types';
-import { CARD_COLORS, CAT_COLORS, isAppData, uid } from '../lib/store';
+import type { AppData, Card, Category, Job, TxType } from '../lib/types';
+import { CARD_COLORS, CAT_COLORS, defaultData, isAppData, migrateSalary, uid } from '../lib/store';
 import { payDateFor } from '../lib/billing';
 import { fmtMDW, today } from '../lib/dates';
 import { Sheet } from '../components/Sheet';
@@ -20,8 +20,7 @@ export function SettingsTab() {
   const [card, setCard] = useState<Card | null>(null);
   const [cat, setCat] = useState<Category | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-  const p = data.payroll;
-  const setPayroll = (patch: Partial<AppData['payroll']>) => setData((d) => ({ ...d, payroll: { ...d.payroll, ...patch } }));
+  const [job, setJob] = useState<Job | null>(null);
 
   const exportData = () => {
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
@@ -40,13 +39,14 @@ export function SettingsTab() {
         const add = incoming.filter((t) => t && typeof t.id === 'string' && typeof t.amount === 'number' && /^\d{4}-\d{2}-\d{2}$/.test(t.date) && !have.has(t.id));
         if (!add.length) { toast('新しく追加する記録はありませんでした'); return; }
         if (!confirm(`${f.name} から記録${add.length}件を追加しますか？（今のデータは残ります）`)) return;
-        setData((cur) => ({ ...cur, transactions: [...cur.transactions, ...add.map((t) => ({ ...t, createdAt: t.createdAt ?? Date.now() }))] }));
+        // old files may carry ステム/カフェ pay as income records: migrateSalary turns them into salary entries
+        setData((cur) => migrateSalary({ ...cur, salaryV3: false, transactions: [...cur.transactions, ...add.map((t) => ({ ...t, createdAt: t.createdAt ?? Date.now() }))] }));
         toast(`${add.length}件を追加しました`);
         return;
       }
       if (!isAppData(d)) throw new Error('bad');
       if (!confirm(`バックアップ（記録${d.transactions.length}件）で、今のデータを置き換えますか？`)) return;
-      setData(() => d); toast('バックアップから復元しました');
+      setData(() => migrateSalary({ ...defaultData(), ...d, salaryV3: d.salaryV3, jobs: d.jobs ?? [], salaries: d.salaries ?? {}, shopifyDays: d.shopifyDays ?? [] })); toast('バックアップから復元しました');
     } catch { toast('このファイルは読み込めませんでした'); }
   };
 
@@ -68,17 +68,18 @@ export function SettingsTab() {
 
         <AttendanceSection />
 
-        <h2 className="section-title">Shopifyの給料日（勤務ノート）</h2>
+        <h2 className="section-title">バイトの締め日・振込日</h2>
         <div className="group glass">
-          <label className="row"><span className="row-label">締め日</span>
-            <select className="row-input" value={p.closingDay} onChange={(e) => setPayroll({ closingDay: +e.target.value })}>{dayOptions(true)}</select></label>
-          <label className="row"><span className="row-label">支給日</span>
-            <span className="row-pair">
-              <select className="row-input" value={p.payMonthOffset} onChange={(e) => setPayroll({ payMonthOffset: +e.target.value })}>{[0, 1, 2].map((n) => <option key={n} value={n}>{offsetLabel(n)}</option>)}</select>
-              <select className="row-input" value={p.payDay} onChange={(e) => setPayroll({ payDay: +e.target.value })}>{dayOptions(true)}</select>
-            </span></label>
+          {data.jobs.map((jb) => (
+            <button key={jb.id} className="row" onClick={() => setJob(jb)}>
+              <span className="row-label"><i className="dot" style={{ background: jb.color }} />{jb.name}</span>
+              <span className="row-value">{closeLabel(jb.closingDay)}締め・{offsetLabel(jb.payMonthOffset)}{closeLabel(jb.payDay)}振込</span>
+              <IconChevron />
+            </button>
+          ))}
+          <button className="row add" onClick={() => setJob({ id: '', name: '', color: CARD_COLORS[(data.jobs.length + 3) % CARD_COLORS.length], closingDay: 31, payDay: 25, payMonthOffset: 1 })}>＋ バイトを追加</button>
         </div>
-        <p className="hint">今の設定：{closeLabel(p.closingDay)}締め・{offsetLabel(p.payMonthOffset)}{closeLabel(p.payDay)}払い。勤務ノートの勤務（Shopify）だけ、勤務した日ごとに見込みを自動登録し、給料日にまとめて表示します。ステム・カフェなどは、振り込まれた日に収入として入力してください。</p>
+        <p className="hint">給料は 入力 → 収入 で、バイトと振込日を選んで「見込み」と「実績」を入れます。振り込まれる月の収入になります。Shopifyの見込みは勤務ノートから自動で計算します。</p>
 
         <h2 className="section-title">クレジットカード</h2>
         <div className="group glass">
@@ -119,6 +120,7 @@ export function SettingsTab() {
 
       {card && <CardEditor card={card} onClose={() => setCard(null)} />}
       {cat && <CategoryEditor cat={cat} onClose={() => setCat(null)} />}
+      {job && <JobEditor job={job} onClose={() => setJob(null)} />}
     </div>
   );
 }
@@ -131,7 +133,7 @@ function AttendanceSection() {
   const [err, setErr] = useState<string | null>(null);
   const [adv, setAdv] = useState(false);
   const a = data.attendance;
-  const attCount = data.transactions.filter((t) => t.source === 'attendance').length;
+  const attCount = data.shopifyDays.length;
 
   return (
     <>
@@ -148,7 +150,7 @@ function AttendanceSection() {
           </>
         ) : (
           <form className="login" onSubmit={async (e) => { e.preventDefault(); setErr(null); const r = await login(mail, pw); if (r) setErr(r); else setPw(''); }}>
-            <p className="hint">勤務ノートと同じアカウントでログインすると、勤務した日ごとのShopifyの給料（見込み）が収入に自動で入ります。勤務ノートのデータは読み取るだけです。</p>
+            <p className="hint">勤務ノートと同じアカウントでログインすると、勤務した日ごとのShopifyの給料が取り込まれ、給料日の見込みとして収入に入ります。勤務ノートのデータは読み取るだけです。</p>
             <input type="email" autoComplete="username" placeholder="メールアドレス" value={mail} onChange={(e) => setMail(e.target.value)} required />
             <input type="password" autoComplete="current-password" placeholder="パスワード" value={pw} onChange={(e) => setPw(e.target.value)} required />
             {err && <p className="err">{err}</p>}
@@ -228,6 +230,39 @@ function CategoryEditor({ cat, onClose }: { cat: Category; onClose: () => void }
       <div className="swatches">{CAT_COLORS.map((col) => <button key={col} aria-label={col} className={c.color === col ? 'on' : ''} style={{ background: col }} onClick={() => setC({ ...c, color: col })} />)}</div>
       {!isNew && !fixed && fallback && <button className="danger-btn" onClick={remove}>このカテゴリーを削除</button>}
       {fixed && <p className="hint">勤務ノートの給料で使うため削除できません（名前と色は変えられます）。</p>}
+    </Sheet>
+  );
+}
+
+function JobEditor({ job, onClose }: { job: Job; onClose: () => void }) {
+  const { data, setData, toast } = useApp();
+  const [j, setJ] = useState(job);
+  const isNew = !job.id;
+  const used = Object.keys(data.salaries).filter((k) => k.startsWith(job.id + '|')).length;
+  const saveJob = () => {
+    if (!j.name.trim()) return;
+    setData((d) => ({ ...d, jobs: isNew ? [...d.jobs, { ...j, id: uid(), name: j.name.trim() }] : d.jobs.map((x) => (x.id === j.id ? { ...j, name: j.name.trim() } : x)) }));
+    onClose();
+  };
+  const remove = () => {
+    if (!confirm(used ? `このバイトの給料の記録${used}件も消えます。削除しますか？` : 'このバイトを削除しますか？')) return;
+    setData((d) => ({ ...d, jobs: d.jobs.filter((x) => x.id !== job.id), salaries: Object.fromEntries(Object.entries(d.salaries).filter(([k]) => !k.startsWith(job.id + '|'))) }));
+    toast('削除しました'); onClose();
+  };
+  return (
+    <Sheet open onClose={onClose} title={isNew ? 'バイトを追加' : 'バイトを編集'} actions={<button className="glass-btn" disabled={!j.name.trim()} onClick={saveJob}>保存</button>}>
+      <div className="group glass">
+        <label className="row"><span className="row-label">名前</span><input className="row-input" value={j.name} onChange={(e) => setJ({ ...j, name: e.target.value })} autoFocus={isNew} /></label>
+        <label className="row"><span className="row-label">締め日</span><select className="row-input" value={j.closingDay} onChange={(e) => setJ({ ...j, closingDay: +e.target.value })}>{dayOptions(true)}</select></label>
+        <label className="row"><span className="row-label">振込日</span>
+          <span className="row-pair">
+            <select className="row-input" value={j.payMonthOffset} onChange={(e) => setJ({ ...j, payMonthOffset: +e.target.value })}>{[0, 1, 2].map((n) => <option key={n} value={n}>{offsetLabel(n)}</option>)}</select>
+            <select className="row-input" value={j.payDay} onChange={(e) => setJ({ ...j, payDay: +e.target.value })}>{dayOptions(true)}</select>
+          </span></label>
+      </div>
+      <div className="swatches">{CARD_COLORS.map((col) => <button key={col} aria-label={col} className={j.color === col ? 'on' : ''} style={{ background: col }} onClick={() => setJ({ ...j, color: col })} />)}</div>
+      {j.auto && <p className="hint">勤務ノートの勤務から見込みを自動で計算するバイトです。</p>}
+      {!isNew && !j.auto && <button className="danger-btn" onClick={remove}>このバイトを削除</button>}
     </Sheet>
   );
 }

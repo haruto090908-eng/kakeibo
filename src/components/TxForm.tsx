@@ -7,14 +7,14 @@ import { Sheet } from './Sheet';
 import { CAT_COLORS, uid } from '../lib/store';
 import { IconChevron } from './Icons';
 
-export function TxForm({ initial, onDone, defaultDate }: { initial?: Transaction | null; onDone?: () => void; defaultDate?: string }) {
+export function TxForm({ initial, onDone, defaultDate, fixedType }: { initial?: Transaction | null; onDone?: () => void; defaultDate?: string; fixedType?: TxType }) {
   const { data, setData, upsertTx, deleteTx, toast, setTab } = useApp();
-  const [type, setType] = useState<TxType>(initial?.type ?? 'expense');
+  const [type, setType] = useState<TxType>(initial?.type ?? fixedType ?? 'expense');
   const [amount, setAmount] = useState(initial ? String(initial.amount) : '');
   const [date, setDate] = useState(initial?.date ?? defaultDate ?? today());
   const [memo, setMemo] = useState(initial?.memo ?? '');
-  const firstCat = (t: TxType) => (data.categories.find((c) => c.type === t && c.id !== 'kyuryo-adj' && c.id !== data.payroll.categoryId) ?? data.categories.find((c) => c.type === t))?.id ?? '';
-  const [categoryId, setCategoryId] = useState(initial?.categoryId ?? firstCat('expense'));
+  const firstCat = (t: TxType) => data.categories.find((c) => c.type === t)?.id ?? '';
+  const [categoryId, setCategoryId] = useState(initial?.categoryId ?? firstCat(initial?.type ?? fixedType ?? 'expense'));
   const [method, setMethod] = useState(initial?.method ?? 'cash');
   const [picker, setPicker] = useState(false);
   const [newCat, setNewCat] = useState('');
@@ -59,11 +59,11 @@ export function TxForm({ initial, onDone, defaultDate }: { initial?: Transaction
 
   return (
     <div className="form">
-      <div className="segmented glass" role="tablist">
+      {!fixedType && !initial && <div className="segmented glass" role="tablist">
         <span className="seg-thumb" style={{ transform: type === 'income' ? 'translateX(100%)' : 'none' }} />
         <button role="tab" aria-selected={type === 'expense'} className={type === 'expense' ? 'on' : ''} onClick={() => switchType('expense')}>支出</button>
         <button role="tab" aria-selected={type === 'income'} className={type === 'income' ? 'on' : ''} onClick={() => switchType('income')}>収入</button>
-      </div>
+      </div>}
 
       <label className={`amount glass ${type}`}>
         <span className="yen-mark">¥</span>

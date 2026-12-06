@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useApp } from './state';
 import { fetchSessions, getClient } from './lib/attendance';
-import { payrollDays } from './lib/payroll';
-import { mergeAttendance } from './lib/sync';
+import { payrollDays, payYen } from './lib/payroll';
 
 /** Login state and import of 勤務ノート pay. Runs once automatically when the app opens. */
 export function useAttendance(auto = false) {
@@ -12,8 +11,6 @@ export function useAttendance(auto = false) {
   const [email, setEmail] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const ran = useRef(false);
-  const latest = useRef(data);
-  latest.current = data;
 
   useEffect(() => {
     if (!client) { setEmail(null); return; }
@@ -28,9 +25,9 @@ export function useAttendance(auto = false) {
     try {
       const rows = await fetchSessions(client);
       const days = payrollDays(rows);
-      const r = mergeAttendance(latest.current.transactions, days, latest.current.payroll.categoryId);
-      setData((d) => ({ ...d, transactions: mergeAttendance(d.transactions, days, d.payroll.categoryId).txs, attendance: { ...d.attendance, lastSync: Date.now(), lastError: undefined } }));
-      if (!quiet) toast(`勤務ノートから取り込みました（追加${r.added}・更新${r.updated}・削除${r.removed}）`);
+      const shopifyDays = days.map((x) => ({ ...x, amount: payYen(x) })).filter((x) => x.amount > 0);
+      setData((d) => ({ ...d, shopifyDays, attendance: { ...d.attendance, lastSync: Date.now(), lastError: undefined } }));
+      if (!quiet) toast(`勤務ノートから${shopifyDays.length}日分の勤務を取り込みました`);
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       setData((d) => ({ ...d, attendance: { ...d.attendance, lastError: msg } }));

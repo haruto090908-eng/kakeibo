@@ -1,11 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import { checkBalance } from '../src/lib/check';
-import type { Bill, Payday } from '../src/lib/billing';
+import type { Bill } from '../src/lib/billing';
+import type { Deposit } from '../src/lib/salary';
+import { defaultJobs } from '../src/lib/store';
 import type { Card, Transaction } from '../src/lib/types';
 
 const card: Card = { id: 'jal', name: 'JALカード', color: '#c00', closingDay: 15, payDay: 10, payMonthOffset: 1 };
 const bill = (payDate: string, amount: number, status: Bill['status'] = 'confirmed'): Bill => ({ card, payDate, closing: '', start: '', amount, items: [], status });
-const pay = (payDate: string, estimate: number, hasAdjust = false): Payday => ({ payDate, start: '', closing: '', estimate, adjust: 0, hasAdjust, items: [] });
+const pay = (payDate: string, amount: number, confirmed = false): Deposit => ({ job: defaultJobs()[0], payDate, start: '', closing: '', auto: amount, autoDays: 1, estimate: amount, amount, confirmed });
 const inc = (date: string, amount: number, estimated = false): Transaction => ({ id: date, type: 'income', amount, date, categoryId: 'stem', memo: 'ステム', method: 'cash', createdAt: 0, estimated });
 
 describe('checkBalance', () => {

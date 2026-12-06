@@ -4,42 +4,55 @@ import { addMonths, daysInMonth, fmtLong, parse, ymd, yen } from '../lib/dates';
 import { IconLeft, IconRight, IconSearch } from '../components/Icons';
 import { TxRow } from '../components/TxRow';
 import { Sheet } from '../components/Sheet';
-import { Upcoming } from '../components/Upcoming';
 import type { Transaction } from '../lib/types';
-import type { Payday } from '../lib/billing';
-import { PaydaySheet } from '../components/PaydaySheet';
 import { TxForm } from '../components/TxForm';
+import { monthIncome } from '../lib/salary';
+import { closingDateFor, payDateForClosing } from '../lib/billing';
+import { fmtMDW } from '../lib/dates';
 
 const WD = ['日', '月', '火', '水', '木', '金', '土'];
 const short = (n: number) => n.toLocaleString('ja-JP');
 
 export function CalendarTab() {
-  const { data, bills, paydays, todayStr, setTab, focusBill } = useApp();
+  const { data, bills, deposits, todayStr, setTab, focusBill } = useApp();
+  const [mode, setMode] = useState<'book' | 'shopify'>('book');
   const t = parse(todayStr);
   const [ym, setYm] = useState({ y: t.y, m: t.m });
   const [selected, setSelected] = useState<string | null>(null);
   const [search, setSearch] = useState(false);
   const [q, setQ] = useState('');
-  const [payday, setPayday] = useState<Payday | null>(null);
   const [addDate, setAddDate] = useState<string | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const prefix = `${ym.y}-${String(ym.m).padStart(2, '0')}`;
 
   const month = useMemo(() => {
-    const byDate = new Map<string, { inc: number; exp: number; txs: Transaction[] }>();
-    let inc = 0, exp = 0;
+    // the calendar shows spending only; income is counted per deposit month in the totals
+    const byDate = new Map<string, { exp: number; txs: Transaction[] }>();
+    let exp = 0;
     for (const tx of data.transactions) {
-      if (!tx.date.startsWith(prefix)) continue;
-      const d = byDate.get(tx.date) ?? { inc: 0, exp: 0, txs: [] };
-      if (tx.type === 'income') { d.inc += tx.amount; inc += tx.amount; } else { d.exp += tx.amount; exp += tx.amount; }
+      if (!tx.date.startsWith(prefix) || tx.type !== 'expense') continue;
+      const d = byDate.get(tx.date) ?? { exp: 0, txs: [] };
+      d.exp += tx.amount; exp += tx.amount;
       d.txs.push(tx);
       byDate.set(tx.date, d);
     }
+    const inc = monthIncome(deposits, data.transactions, prefix);
     const mBills = bills.filter((b) => b.payDate.startsWith(prefix));
-    const mPays = paydays.filter((p) => p.payDate.startsWith(prefix));
     const maxExp = Math.max(0, ...[...byDate.values()].map((v) => v.exp));
-    return { byDate, inc, exp, mBills, mPays, maxExp };
-  }, [data.transactions, bills, paydays, prefix]);
+    return { byDate, inc, exp, mBills, maxExp };
+  }, [data.transactions, bills, deposits, prefix]);
+
+  // Shopify view: pay per work day from 勤務ノート
+  const shop = useMemo(() => {
+    const job = data.jobs.find((j) => j.auto);
+    const days = new Map(data.shopifyDays.filter((d) => d.date.startsWith(prefix)).map((d) => [d.date, d]));
+    const total = [...days.values()].reduce((s, d) => s + d.amount, 0);
+    const minutes = [...days.values()].reduce((s, d) => s + d.regularMinutes + d.nightMinutes, 0);
+    const max = Math.max(0, ...[...days.values()].map((d) => d.amount));
+    const payDates = job ? [...new Set([...days.keys()].map((date) => payDateForClosing(job, closingDateFor(job, date))))].sort() : [];
+    const deps = payDates.map((p) => deposits.find((d) => d.job.id === job?.id && d.payDate === p)).filter(Boolean);
+    return { job, days, total, minutes, max, deps };
+  }, [data.jobs, data.shopifyDays, deposits, prefix]);
 
   const cells = useMemo(() => {
     const first = new Date(ym.y, ym.m - 1, 1).getDay();
@@ -53,9 +66,9 @@ export function CalendarTab() {
 
   const listDates = useMemo(() => {
     if (selected) return [selected];
-    const s = new Set<string>([...month.byDate.keys(), ...month.mBills.map((b) => b.payDate), ...month.mPays.map((p) => p.payDate)]);
+    const s = mode === 'shopify' ? new Set<string>(shop.days.keys()) : new Set<string>([...month.byDate.keys(), ...month.mBills.map((b) => b.payDate)]);
     return [...s].sort().reverse();
-  }, [month, selected]);
+  }, [month, shop, mode, selected]);
 
   const move = (n: number) => { setYm((v) => addMonths(v.y, v.m, n)); setSelected(null); listRef.current?.scrollTo({ top: 0 }); };
   // tap a day: show only that day below (no scrolling); tap it again: back to the whole month
@@ -84,63 +97,84 @@ export function CalendarTab() {
       </header>
 
       <div className="content cal-content" ref={listRef}>
-        <Upcoming days={3} />
+        <div className="segmented glass cal-mode" role="tablist">
+          <span className="seg-thumb" style={{ transform: mode === 'shopify' ? 'translateX(100%)' : 'none' }} />
+          <button role="tab" aria-selected={mode === 'book'} className={mode === 'book' ? 'on' : ''} onClick={() => { setMode('book'); setSelected(null); }}>家計簿</button>
+          <button role="tab" aria-selected={mode === 'shopify'} className={mode === 'shopify' ? 'on' : ''} onClick={() => { setMode('shopify'); setSelected(null); }}>Shopify給料</button>
+        </div>
         <section className="calendar glass">
           <div className="cal-head">{WD.map((w, i) => <span key={w} className={i === 0 ? 'sun' : i === 6 ? 'sat' : ''}>{w}</span>)}</div>
           <div className="cal-grid">
             {cells.map((c) => {
               const d = month.byDate.get(c.date);
-              const cb = c.out ? [] : month.mBills.filter((b) => b.payDate === c.date);
-              const pd = c.out ? undefined : month.mPays.find((p) => p.payDate === c.date);
+              const sd = c.out ? undefined : shop.days.get(c.date);
+              const cb = c.out || mode === 'shopify' ? [] : month.mBills.filter((b) => b.payDate === c.date);
+              const lv = c.out ? '' : mode === 'shopify'
+                ? (sd && shop.max > 0 ? `slv${Math.min(4, Math.ceil((sd.amount / shop.max) * 4))}` : '')
+                : (d && d.exp > 0 && month.maxExp > 0 ? `lv${Math.min(4, Math.ceil((d.exp / month.maxExp) * 4))}` : '');
               return (
-                <button key={c.date} className={`cell ${!c.out && d && d.exp > 0 && month.maxExp > 0 ? `lv${Math.min(4, Math.ceil((d.exp / month.maxExp) * 4))}` : ''} ${c.out ? 'out' : ''} ${c.date === todayStr ? 'today' : ''} ${selected === c.date ? 'sel' : ''}`}
+                <button key={c.date} className={`cell ${lv} ${c.out ? 'out' : ''} ${c.date === todayStr ? 'today' : ''} ${selected === c.date ? 'sel' : ''}`}
                   onClick={() => (c.out ? move(c.date < prefix ? -1 : 1) : pick(c.date))}>
                   <span className={`num ${c.wd === 0 ? 'sun' : c.wd === 6 ? 'sat' : ''}`}>{c.day}</span>
-                  {!c.out && (cb.length > 0 || pd) && (
+                  {cb.length > 0 && (
                     <span className="marks">
-                      {pd && <i className="mark pay" title="給料日">給</i>}
                       {cb.map((b) => <i key={b.card.id} className="mark card" style={{ background: b.card.color }} title={`${b.card.name} 引き落とし`} />)}
                     </span>
                   )}
-                  {!c.out && d && (
-                    <span className="sums">
-                      {d.inc !== 0 && <span className="inc">{short(d.inc)}</span>}
-                      {d.exp !== 0 && <span className="exp">{short(d.exp)}</span>}
-                    </span>
-                  )}
+                  {mode === 'book' && !c.out && d && <span className="sums"><span className="exp">{short(d.exp)}</span></span>}
+                  {mode === 'shopify' && sd && <span className="sums"><span className="exp">{short(sd.amount)}</span></span>}
                 </button>
               );
             })}
           </div>
         </section>
 
-        <section className="totals glass">
-          <div><small>収入</small><b className="inc">{yen(month.inc)}</b></div>
-          <div><small>支出</small><b className="exp">{yen(month.exp)}</b></div>
-          <div><small>合計</small><b className={month.inc - month.exp < 0 ? 'exp' : ''}>{yen(month.inc - month.exp)}</b></div>
-        </section>
+        {mode === 'book' ? (
+          <section className="totals glass">
+            <div><small>収入（振込）</small><b className="inc">{yen(month.inc)}</b></div>
+            <div><small>支出</small><b className="exp">{yen(month.exp)}</b></div>
+            <div><small>合計</small><b className={month.inc - month.exp < 0 ? 'exp' : ''}>{yen(month.inc - month.exp)}</b></div>
+          </section>
+        ) : (
+          <section className="totals glass">
+            <div><small>勤務日数</small><b>{shop.days.size}日</b></div>
+            <div><small>勤務時間</small><b>{shop.minutes ? `${Math.floor(shop.minutes / 60)}h${String(shop.minutes % 60).padStart(2, '0')}` : '—'}</b></div>
+            <div><small>この月の給料</small><b className="inc">{yen(shop.total)}</b></div>
+          </section>
+        )}
+        {mode === 'shopify' && shop.deps.map((dp) => dp && (
+          <p key={dp.payDate} className="shop-pay glass">{fmtMDW(dp.payDate)} 振込：<b>{yen(dp.amount)}</b> <small>{dp.confirmed ? '実績' : '見込み'}（{dp.start.slice(5).replace('-', '/')}〜{dp.closing.slice(5).replace('-', '/')}分）</small></p>
+        ))}
+        {mode === 'shopify' && !data.shopifyDays.length && <p className="empty glass">勤務ノートとの連携（設定）でログインすると、勤務した日ごとの給料が出ます</p>}
 
         <section className="day-list">
-          {!selected && listDates.length === 0 && <p className="empty glass">この月の記録はまだありません</p>}
-          {listDates.map((date) => {
+          {mode === 'book' && !selected && listDates.length === 0 && <p className="empty glass">この月の記録はまだありません</p>}
+          {mode === 'shopify' && listDates.map((date) => {
+            const sd = shop.days.get(date);
+            const m = sd ? sd.regularMinutes + sd.nightMinutes : 0;
+            return (
+              <div key={date} className={`day glass ${selected === date ? 'sel' : ''}`}>
+                <h3 className="day-head"><span>{fmtLong(date)}</span></h3>
+                {sd ? (
+                  <div className="tx-row income">
+                    <span className="tx-main"><span className="tx-cat">Shopify</span>{m > 0 && <span className="tx-memo">（{Math.floor(m / 60)}h{String(m % 60).padStart(2, '0')}{sd.nightMinutes ? `・深夜${Math.floor(sd.nightMinutes / 60)}h${String(sd.nightMinutes % 60).padStart(2, '0')}` : ''}）</span>}</span>
+                    <span className="tx-amount">{yen(sd.amount)}</span>
+                  </div>
+                ) : <p className="day-empty">勤務はありません</p>}
+              </div>
+            );
+          })}
+          {mode === 'book' && listDates.map((date) => {
             const d = month.byDate.get(date);
             const db = month.mBills.filter((b) => b.payDate === date);
-            const pd = month.mPays.find((p) => p.payDate === date);
-            const txs = (d?.txs ?? []).slice().sort((a, b) => (a.type === b.type ? b.createdAt - a.createdAt : a.type === 'income' ? -1 : 1));
+            const txs = (d?.txs ?? []).slice().sort((a, b) => b.createdAt - a.createdAt);
             return (
               <div key={date} id={`day-${date}`} className={`day glass ${selected === date ? 'sel' : ''}`}>
                 <h3 className="day-head">
                   <span>{fmtLong(date)}</span>
                   {selected === date && <button className="add-day" onClick={() => setAddDate(date)}>＋ この日に追加</button>}
                 </h3>
-                {selected === date && !d && !pd && db.length === 0 && <p className="day-empty">記録はありません</p>}
-                {pd && (
-                  <button className="event-row ev-pay" onClick={() => setPayday(pd)}>
-                    <i className="mark pay">給</i>
-                    <span>Shopify 給料日 <small>{pd.hasAdjust ? '確定' : '見込み・タップで振込額を入力'}</small></span>
-                    <b>{yen(pd.estimate + pd.adjust)}</b>
-                  </button>
-                )}
+                {selected === date && !d && db.length === 0 && <p className="day-empty">記録はありません</p>}
                 {db.map((b) => (
                   <button key={b.card.id} className="event-row ev-bill" onClick={() => { focusBill(`${b.card.id}|${b.payDate}`); setTab('payments'); }}>
                     <i className="mark card" style={{ background: b.card.color }} />
@@ -155,9 +189,8 @@ export function CalendarTab() {
         </section>
       </div>
 
-      <PaydaySheet payday={payday} onClose={() => setPayday(null)} />
       <Sheet open={!!addDate} onClose={() => setAddDate(null)} title={addDate ? `${fmtLong(addDate)}に追加` : ''}>
-        {addDate && <TxForm key={addDate} defaultDate={addDate} onDone={() => setAddDate(null)} />}
+        {addDate && <TxForm key={addDate} defaultDate={addDate} fixedType="expense" onDone={() => setAddDate(null)} />}
       </Sheet>
       <Sheet open={search} onClose={() => setSearch(false)} title="検索">
         <input className="search-input" autoFocus placeholder="カテゴリー・メモ・カード・金額" value={q} onChange={(e) => setQ(e.target.value)} />

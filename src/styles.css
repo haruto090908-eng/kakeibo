@@ -199,6 +199,12 @@ input[type="date"].row-input { flex: none; }
 
 .methods { padding-bottom: 12px; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 12px 4px; }
+.chips.scroll { position: relative; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 6px; }
+.pay-chip { flex-direction: column; height: auto; padding: 6px 12px; gap: 0; line-height: 1.25; }
+.pay-chip b { font-size: 13px; }
+.pay-chip small { font-size: 10.5px; font-weight: 600; color: var(--muted); }
+.row-input.money { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.unit { color: var(--muted); font-size: 14px; flex: none; }
 .chips.filter { padding: 0; overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
 .chip {
   display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border-radius: 999px; white-space: nowrap;
@@ -269,6 +275,14 @@ input[type="date"].row-input { flex: none; }
 .cell.lv2 { background: color-mix(in srgb, var(--expense) 24%, rgba(255,255,255,.6)); }
 .cell.lv3 { background: color-mix(in srgb, var(--expense) 36%, rgba(255,255,255,.6)); }
 .cell.lv4 { background: color-mix(in srgb, var(--expense) 52%, rgba(255,255,255,.6)); }
+.cell.slv1 { background: color-mix(in srgb, var(--income) 14%, rgba(255,255,255,.6)); }
+.cell.slv2 { background: color-mix(in srgb, var(--income) 24%, rgba(255,255,255,.6)); }
+.cell.slv3 { background: color-mix(in srgb, var(--income) 36%, rgba(255,255,255,.6)); }
+.cell.slv4 { background: color-mix(in srgb, var(--income) 52%, rgba(255,255,255,.6)); }
+.cal-mode { height: 42px; }
+.shop-pay { margin: 0; padding: 12px 16px; font-size: 14px; }
+.shop-pay b { color: var(--income); font-variant-numeric: tabular-nums; }
+.shop-pay small { color: var(--muted); }
 .cell[class*=lv] { box-shadow: inset 0 1px 0 rgba(255,255,255,.7); }
 .cell.today .num { background: var(--text); color: #fff; border-radius: 999px; padding: 0 6px; }
 .cell.sel { outline: 2px solid var(--text); outline-offset: -2px; }

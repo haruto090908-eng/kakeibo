@@ -1,4 +1,4 @@
-import type { Card, PayrollSettings, Transaction } from './types';
+import type { Card, Transaction } from './types';
 import { addMonths, clampDay, parse, ymd, addDays } from './dates';
 
 type Schedule = { closingDay: number; payDay: number; payMonthOffset: number };
@@ -59,31 +59,4 @@ export function buildBills(cards: Card[], txs: Transaction[], todayStr: string):
   }
   for (const b of map.values()) b.items.sort((a, z) => z.date.localeCompare(a.date) || z.createdAt - a.createdAt);
   return [...map.values()].sort((a, z) => a.payDate.localeCompare(z.payDate) || a.card.name.localeCompare(z.card.name));
-}
-
-export type Payday = { payDate: string; start: string; closing: string; estimate: number; adjust: number; hasAdjust: boolean; items: Transaction[] };
-
-/** Group attendance pay (per-work-day income) into paydays. */
-export function buildPaydays(p: PayrollSettings, txs: Transaction[]): Payday[] {
-  const map = new Map<string, Payday>();
-  const get = (payDate: string, closing: string) => {
-    let d = map.get(payDate);
-    if (!d) { d = { payDate, closing, start: cycleStart(p, closing), estimate: 0, adjust: 0, hasAdjust: false, items: [] }; map.set(payDate, d); }
-    return d;
-  };
-  for (const t of txs) {
-    if (t.type !== 'income') continue;
-    if (t.source === 'attendance') {
-      const closing = closingDateFor(p, t.date);
-      const d = get(payDateForClosing(p, closing), closing);
-      d.estimate += t.amount;
-      d.items.push(t);
-    }
-  }
-  for (const t of txs) {
-    if (t.source !== 'salary-adjust') continue;
-    const d = map.get(t.date);
-    if (d) { d.adjust += t.amount; d.hasAdjust = true; }
-  }
-  return [...map.values()].sort((a, z) => a.payDate.localeCompare(z.payDate));
 }

@@ -7,7 +7,7 @@ const num = (s: string) => Number(s.replace(/[^\d]/g, '') || 0);
 
 /** Bank balance input + automatic check that upcoming card debits will clear. */
 export function BankCheck() {
-  const { data, setData, bills, paydays, todayStr } = useApp();
+  const { data, setData, bills, deposits, todayStr } = useApp();
   const bank = data.bank;
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(bank ? String(bank.balance) : '');
@@ -19,7 +19,7 @@ export function BankCheck() {
   };
   const setBuffer = (v: string) => setData((d) => ({ ...d, bank: { balance: d.bank?.balance ?? 0, date: d.bank?.date ?? todayStr, buffer: num(v) } }));
 
-  const r = useMemo(() => (bank ? checkBalance(bank, bills, paydays, data.transactions) : null), [bank, bills, paydays, data.transactions]);
+  const r = useMemo(() => (bank ? checkBalance(bank, bills, deposits, data.transactions) : null), [bank, bills, deposits, data.transactions]);
   const stale = bank ? diffDays(bank.date, todayStr) : 0;
 
   return (

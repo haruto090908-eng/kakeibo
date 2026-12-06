@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { payDateFor, closingDateFor, cycleStart, buildBills, buildPaydays } from '../src/lib/billing';
+import { payDateFor, closingDateFor, cycleStart, buildBills } from '../src/lib/billing';
 import { defaultData } from '../src/lib/store';
 import type { Transaction } from '../src/lib/types';
 
@@ -53,22 +53,6 @@ describe('bills', () => {
     expect(bills.map((b) => [b.payDate, b.amount, b.status])).toEqual([
       ['2027-01-10', 1200, 'confirmed'],
       ['2027-02-10', 900, 'open'],
-    ]);
-  });
-});
-
-describe('paydays', () => {
-  it('月末締め翌月20日 with an adjustment', () => {
-    const txs = [
-      tx({ type: 'income', source: 'attendance', amount: 6000, date: '2026-11-30' }),
-      tx({ type: 'income', source: 'attendance', amount: 4000, date: '2026-11-02' }),
-      tx({ type: 'income', source: 'attendance', amount: 3000, date: '2026-12-01' }),
-      tx({ type: 'income', source: 'salary-adjust', amount: -800, date: '2026-12-20' }),
-    ];
-    const p = buildPaydays(d.payroll, txs);
-    expect(p.map((x) => [x.payDate, x.estimate, x.adjust])).toEqual([
-      ['2026-12-20', 10000, -800],
-      ['2027-01-20', 3000, 0],
     ]);
   });
 });

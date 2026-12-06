@@ -1,4 +1,6 @@
-import type { AppData } from './types';
+import type { AppData, Job, SalaryRecord, ShopifyDay } from './types';
+import { closingDateFor, payDateForClosing } from './billing';
+import { salaryKey } from './salary';
 
 const KEY = 'kakeibo:data:v1';
 
@@ -24,16 +26,53 @@ export function defaultData(): AppData {
       { id: 'kaimono', name: '買い物', type: 'expense', color: '#5c8ae6' },
       { id: 'kotsu', name: '交通費', type: 'expense', color: '#b07cd8' },
       { id: 'sonota', name: 'その他', type: 'expense', color: '#9a8478' },
-      { id: 'kyuryo', name: 'Shopify', type: 'income', color: '#4fb3bf' },
-      { id: 'kyuryo-adj', name: 'Shopify（差額）', type: 'income', color: '#6c8a91' },
-      { id: 'stem', name: 'ステム', type: 'income', color: '#5c8ae6' },
-      { id: 'cafe', name: 'カフェ', type: 'income', color: '#c08a5a' },
       { id: 'income-other', name: 'その他収入', type: 'income', color: '#a3a847' },
     ],
     theme: 'white',
     payroll: { closingDay: 31, payDay: 20, payMonthOffset: 1, categoryId: 'kyuryo' },
+    jobs: defaultJobs(),
+    salaries: {},
+    shopifyDays: [],
+    salaryV3: true,
     attendance: { url: import.meta.env.VITE_SUPABASE_URL ?? '', anonKey: import.meta.env.VITE_SUPABASE_ANON_KEY ?? '' },
   };
+}
+
+export function defaultJobs(shopify?: Partial<Job>): Job[] {
+  return [
+    { id: 'shopify', name: 'Shopify', color: '#4fb3bf', closingDay: 31, payDay: 20, payMonthOffset: 1, auto: true, ...shopify },
+    { id: 'stem', name: 'ステム', color: '#5c8ae6', closingDay: 31, payDay: 15, payMonthOffset: 1 },
+    { id: 'cafe', name: 'カフェ', color: '#c08a5a', closingDay: 15, payDay: 25, payMonthOffset: 0 },
+  ];
+}
+
+/**
+ * v3: salary is entered per job and pay date (estimate / actual) and counts in the month it is deposited.
+ * Moves old per-work-day Shopify income, Shopify adjustments and ステム/カフェ deposits out of transactions.
+ */
+export function migrateSalary(d: AppData): AppData {
+  if (d.salaryV3) return d;
+  const p = d.payroll ?? { closingDay: 31, payDay: 20, payMonthOffset: 1, categoryId: 'kyuryo' };
+  const jobs = d.jobs?.length ? d.jobs : defaultJobs({ closingDay: p.closingDay, payDay: p.payDay, payMonthOffset: p.payMonthOffset });
+  const shop = jobs.find((j) => j.auto)!;
+  const days: ShopifyDay[] = [...(d.shopifyDays ?? [])];
+  const salaries: Record<string, SalaryRecord> = { ...(d.salaries ?? {}) };
+  const keep = [];
+  for (const t of d.transactions) {
+    if (t.source === 'attendance') days.push({ date: t.date, regularMinutes: 0, nightMinutes: 0, amount: t.amount });
+    else if (t.type === 'income' && (t.categoryId === 'stem' || t.categoryId === 'cafe')) {
+      salaries[salaryKey(t.categoryId, t.date)] = t.estimated ? { estimate: t.amount } : { actual: t.amount };
+    } else if (t.source !== 'salary-adjust') keep.push(t);
+  }
+  for (const t of d.transactions) {
+    if (t.source !== 'salary-adjust') continue;
+    const auto = days.filter((x) => payDateForClosing(shop, closingDateFor(shop, x.date)) === t.date).reduce((s, x) => s + x.amount, 0);
+    salaries[salaryKey(shop.id, t.date)] = { actual: auto + t.amount };
+  }
+  const used = new Set(keep.map((t) => t.categoryId));
+  const categories = d.categories.filter((c) => !['kyuryo', 'kyuryo-adj', 'stem', 'cafe'].includes(c.id) || used.has(c.id));
+  if (!categories.some((c) => c.type === 'income')) categories.push({ id: 'income-other', name: 'その他収入', type: 'income', color: '#a3a847' });
+  return { ...d, jobs, salaries, shopifyDays: days, transactions: keep, categories, salaryV3: true };
 }
 
 export function load(): AppData {
@@ -59,7 +98,7 @@ export function load(): AppData {
         d.incomeV2 = true;
       }
       if (!d.themeChosen && (!d.theme || d.theme === 'teal')) d.theme = 'white';
-      return { ...base, ...d, payroll: { ...base.payroll, ...d.payroll }, attendance: { ...base.attendance, ...d.attendance, url: d.attendance?.url || base.attendance.url, anonKey: d.attendance?.anonKey || base.attendance.anonKey } };
+      return migrateSalary({ ...base, ...d, salaryV3: d.salaryV3, jobs: d.jobs ?? [], salaries: d.salaries ?? {}, shopifyDays: d.shopifyDays ?? [], payroll: { ...base.payroll, ...d.payroll }, attendance: { ...base.attendance, ...d.attendance, url: d.attendance?.url || base.attendance.url, anonKey: d.attendance?.anonKey || base.attendance.anonKey } });
     }
   } catch { /* storage unavailable or corrupt: start fresh */ }
   return defaultData();

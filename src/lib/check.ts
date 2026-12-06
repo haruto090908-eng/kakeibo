@@ -1,4 +1,5 @@
-import type { Bill, Payday } from './billing';
+import type { Bill } from './billing';
+import type { Deposit } from './salary';
 import type { Transaction } from './types';
 
 export type BankSettings = { balance: number; date: string; buffer: number };
@@ -29,16 +30,15 @@ export type CheckResult = {
  * Conservative: a debit on the balance date counts (it may not have left yet); a deposit on that date does not.
  * On the same day, debits are applied before deposits.
  */
-export function checkBalance(bank: BankSettings, bills: Bill[], paydays: Payday[], txs: Transaction[]): CheckResult {
+export function checkBalance(bank: BankSettings, bills: Bill[], deposits: Deposit[], txs: Transaction[]): CheckResult {
   const ev: Omit<FlowEvent, 'after'>[] = [];
   for (const b of bills) {
     if (b.payDate < bank.date) continue;
     ev.push({ date: b.payDate, kind: 'bill', label: `${b.card.name} 引き落とし`, amount: -b.amount, estimated: b.status !== 'confirmed', color: b.card.color });
   }
-  for (const p of paydays) {
-    if (p.payDate <= bank.date) continue;
-    const amt = p.estimate + p.adjust;
-    if (amt !== 0) ev.push({ date: p.payDate, kind: 'payday', label: 'Shopify 給料', amount: amt, estimated: !p.hasAdjust });
+  for (const p of deposits) {
+    if (p.payDate <= bank.date || p.amount === 0) continue;
+    ev.push({ date: p.payDate, kind: 'payday', label: `${p.job.name} 給料`, amount: p.amount, estimated: !p.confirmed, color: p.job.color });
   }
   for (const t of txs) {
     if (t.type !== 'income' || t.source || t.date <= bank.date) continue;

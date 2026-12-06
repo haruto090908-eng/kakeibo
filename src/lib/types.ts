@@ -34,6 +34,23 @@ export type PayrollSettings = {
   categoryId: string;      // income category used for attendance pay
 };
 
+/** A part-time job. Pay for a cycle (closing day) is deposited on payDay, payMonthOffset months after closing. */
+export type Job = {
+  id: string;
+  name: string;
+  color: string;
+  closingDay: number;      // 31 = month end
+  payDay: number;
+  payMonthOffset: number;  // 0 = same month as closing
+  auto?: boolean;          // estimate comes from 勤務ノート (Shopify)
+};
+
+/** Pay for one job on one pay date. actual wins over estimate. */
+export type SalaryRecord = { estimate?: number; actual?: number };
+
+/** Shopify pay per work day, from 勤務ノート. Not income by itself: it is summed into the payday. */
+export type ShopifyDay = { date: string; regularMinutes: number; nightMinutes: number; amount: number };
+
 export type AttendanceSettings = {
   url: string;
   anonKey: string;
@@ -46,11 +63,15 @@ export type AppData = {
   transactions: Transaction[];
   cards: Card[];
   categories: Category[];
-  payroll: PayrollSettings;
+  payroll: PayrollSettings;           // legacy (moved into jobs)
+  jobs: Job[];
+  salaries: Record<string, SalaryRecord>;   // key: `${jobId}|${payDate}`
+  shopifyDays: ShopifyDay[];
   attendance: AttendanceSettings;
   theme?: string;
   bank?: { balance: number; date: string; buffer: number };
   themeChosen?: boolean;
   cardOrderV2?: boolean;
   incomeV2?: boolean;
+  salaryV3?: boolean;
 };

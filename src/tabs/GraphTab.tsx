@@ -2,11 +2,12 @@ import { useMemo, useState } from 'react';
 import { useApp } from '../state';
 import { addMonths, parse, yen } from '../lib/dates';
 import { IconLeft, IconRight } from '../components/Icons';
+import { monthIncome } from '../lib/salary';
 
 const mk = (y: number, m: number) => `${y}-${String(m).padStart(2, '0')}`;
 
 export function GraphTab() {
-  const { data, bills, todayStr } = useApp();
+  const { data, bills, deposits, todayStr } = useApp();
   const t = parse(todayStr);
   const [ym, setYm] = useState({ y: t.y, m: t.m });
   const key = mk(ym.y, ym.m);
@@ -24,9 +25,10 @@ export function GraphTab() {
   const months = useMemo(() => Array.from({ length: 6 }, (_, i) => {
     const p = addMonths(ym.y, ym.m, i - 5); const k = mk(p.y, p.m);
     let inc = 0, exp = 0;
-    for (const tx of data.transactions) if (tx.date.startsWith(k)) { if (tx.type === 'income') inc += tx.amount; else exp += tx.amount; }
+    for (const tx of data.transactions) if (tx.date.startsWith(k) && tx.type === 'expense') exp += tx.amount;
+    inc = monthIncome(deposits, data.transactions, k);
     return { k, label: `${p.m}月`, inc, exp };
-  }), [data.transactions, ym]);
+  }), [data.transactions, deposits, ym]);
   const maxM = Math.max(1, ...months.flatMap((m) => [m.inc, m.exp]));
 
   const cardBills = useMemo(() => data.cards.map((c) => ({
