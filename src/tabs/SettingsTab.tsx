@@ -60,7 +60,7 @@ export function SettingsTab() {
         <div className="theme-grid glass">
           {THEMES.map((t) => (
             <button key={t.id} className={`theme-swatch ${themeById(data.theme).id === t.id ? 'on' : ''}`} onClick={() => setData((d) => ({ ...d, theme: t.id, themeChosen: true }))} aria-pressed={themeById(data.theme).id === t.id}>
-              <span className="theme-chip" style={{ background: `linear-gradient(135deg, ${t.b1}, ${t.fill} 60%, ${t.b2})` }}><i style={{ background: t.accent }} /></span>
+              <span className="theme-chip" style={{ background: `linear-gradient(135deg, color-mix(in srgb, ${t.b1} 45%, #fff), #fff 55%, color-mix(in srgb, ${t.b2} 45%, #fff))` }}><i style={{ background: t.cta }} /></span>
               <small>{t.name}</small>
             </button>
           ))}

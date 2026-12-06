@@ -99,11 +99,11 @@ export function TxForm({ initial, onDone }: { initial?: Transaction | null; onDo
               </button>
             ))}
           </div>
-          {preview && <p className={`pay-preview ${card ? 'card' : ''}`}>{preview}</p>}
+          {preview && <p className={`pay-preview ${card ? 'card' : ''}`} style={card ? { color: card.color } : undefined}>{preview}</p>}
         </div>
       )}
 
-      <button className="primary-btn" disabled={!valid} onClick={submit}>{initial ? '変更を保存' : '保存'}</button>
+      <button className="primary-btn" disabled={!valid} onClick={submit} style={type === 'expense' && card ? { ['--btn' as string]: card.color } : undefined}>{initial ? '変更を保存' : '保存'}</button>
       {initial && (
         <button className="danger-btn" onClick={() => {
           if (!confirm('この記録を削除しますか？')) return;

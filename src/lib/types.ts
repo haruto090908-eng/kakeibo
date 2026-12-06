@@ -50,4 +50,5 @@ export type AppData = {
   attendance: AttendanceSettings;
   theme?: string;
   themeChosen?: boolean;
+  cardOrderV2?: boolean;
 };

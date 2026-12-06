@@ -14,8 +14,8 @@ export function defaultData(): AppData {
     cards: [
       { id: 'jal', name: 'JALカード', color: '#c8102e', closingDay: 15, payDay: 10, payMonthOffset: 1 },
       { id: 'rakuten', name: '楽天カード', color: '#bf3a2b', closingDay: 31, payDay: 27, payMonthOffset: 1 },
-      { id: 'paypay', name: 'PayPayカード', color: '#e8384f', closingDay: 31, payDay: 27, payMonthOffset: 1 },
       { id: 'lumine', name: 'ルミネカード', color: '#3b6fd8', closingDay: 5, payDay: 4, payMonthOffset: 1 },
+      { id: 'paypay', name: 'PayPayカード', color: '#e8384f', closingDay: 31, payDay: 27, payMonthOffset: 1 },
     ],
     categories: [
       { id: 'asobi', name: '遊び', type: 'expense', color: '#e07a5f' },
@@ -41,6 +41,11 @@ export function load(): AppData {
       const d = JSON.parse(raw) as AppData;
       const base = defaultData();
       // earlier builds saved 'teal' as the default; move those to the new white default
+      if (!d.cardOrderV2 && Array.isArray(d.cards)) {
+        const pi = d.cards.findIndex((c) => c.id === 'paypay'), li = d.cards.findIndex((c) => c.id === 'lumine');
+        if (pi >= 0 && li > pi) { const [l] = d.cards.splice(li, 1); d.cards.splice(pi, 0, l); }
+        d.cardOrderV2 = true;
+      }
       if (!d.themeChosen && (!d.theme || d.theme === 'teal')) d.theme = 'white';
       return { ...base, ...d, payroll: { ...base.payroll, ...d.payroll }, attendance: { ...base.attendance, ...d.attendance, url: d.attendance?.url || base.attendance.url, anonKey: d.attendance?.anonKey || base.attendance.anonKey } };
     }

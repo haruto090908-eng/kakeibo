@@ -35,7 +35,8 @@ export function CalendarTab() {
     }
     const mBills = bills.filter((b) => b.payDate.startsWith(prefix));
     const mPays = paydays.filter((p) => p.payDate.startsWith(prefix));
-    return { byDate, inc, exp, mBills, mPays };
+    const maxExp = Math.max(0, ...[...byDate.values()].map((v) => v.exp));
+    return { byDate, inc, exp, mBills, mPays, maxExp };
   }, [data.transactions, bills, paydays, prefix]);
 
   const cells = useMemo(() => {
@@ -92,7 +93,7 @@ export function CalendarTab() {
               const cb = c.out ? [] : month.mBills.filter((b) => b.payDate === c.date);
               const pd = c.out ? undefined : month.mPays.find((p) => p.payDate === c.date);
               return (
-                <button key={c.date} className={`cell ${c.out ? 'out' : ''} ${c.date === todayStr ? 'today' : ''} ${selected === c.date ? 'sel' : ''}`}
+                <button key={c.date} className={`cell ${!c.out && d && d.exp > 0 && month.maxExp > 0 ? `lv${Math.min(4, Math.ceil((d.exp / month.maxExp) * 4))}` : ''} ${c.out ? 'out' : ''} ${c.date === todayStr ? 'today' : ''} ${selected === c.date ? 'sel' : ''}`}
                   onClick={() => (c.out ? move(c.date < prefix ? -1 : 1) : pick(c.date))}>
                   <span className={`num ${c.wd === 0 ? 'sun' : c.wd === 6 ? 'sat' : ''}`}>{c.day}</span>
                   {!c.out && (cb.length > 0 || pd) && (
