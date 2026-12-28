@@ -65,7 +65,7 @@ export function PaymentsTab() {
 
   const byKey = useMemo(() => new Map(bills.map((b) => [billKey(b.card.id, b.payDate), b])), [bills]);
   const slots = useMemo(() => data.cards.map((card) => ({ card, dates: nextPayDates(card, todayStr, 2) })), [data.cards, todayStr]);
-  const rows = slots.map(({ card, dates }) => ({ card, payDate: dates[turn] })).sort((a, b) => a.payDate.localeCompare(b.payDate));
+  const rows = slots.map(({ card, dates }) => ({ card, payDate: dates[turn] }));   // same order as in settings
   const total = rows.reduce((s, r) => s + (byKey.get(billKey(r.card.id, r.payDate))?.amount ?? 0), 0);
   const missing = slots.filter(({ card, dates }) => !byKey.has(billKey(card.id, dates[0]))).map(({ card }) => shortName(card));
 
