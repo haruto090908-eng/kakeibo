@@ -53,7 +53,7 @@ export function BalanceChart({ history, bank, events }: { history: Record<string
         {lo < 0 && <rect x={L} y={y(0)} width={W - L - R} height={H - B - y(0)} className="bal-neg" />}
         {[hi, ...(lo < 0 ? [lo] : [])].map((v) => <line key={v} x1={L} x2={W - R} y1={y(v)} y2={y(v)} className="bal-grid" />)}
         <line x1={L} x2={W - R} y1={y(0)} y2={y(0)} className="bal-zero" />
-        <text x={L - 5} y={y(hi) + 3} textAnchor="end">{man(hi)}</text>
+        {y(0) - y(hi) > 10 && <text x={L - 5} y={y(hi) + 3} textAnchor="end">{man(hi)}</text>}
         {(lo === 0 || y(lo) - y(0) > 10) && <text x={L - 5} y={y(0) + 3} textAnchor="end">0</text>}
         {lo < 0 && <text x={L - 5} y={y(lo) + 3} textAnchor="end">{man(lo)}</text>}
         <text x={L} y={H - 6}>{fmtMD(d0)}</text>

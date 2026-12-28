@@ -21,7 +21,8 @@ export type CheckResult = {
   lowestDate: string | null;
   firstShort: FlowEvent | null;   // first debit that takes the balance below 0
   firstBelowBuffer: FlowEvent | null;
-  needed: number;                 // deposit needed by firstShort.date to stay >= 0
+  overdrawn: number;              // how far below 0 the balance already is
+  needed: number;                 // total deposit needed to stay >= 0
   reliesOnEstimate: boolean;      // stays >= 0 only thanks to unconfirmed income
   status: 'ok' | 'warn' | 'danger';
 };
@@ -49,7 +50,8 @@ export function checkBalance(bank: BankSettings, bills: Bill[], deposits: Deposi
   ev.sort((a, b) => a.date.localeCompare(b.date) || a.amount - b.amount);
 
   let bal = bank.balance, confirmedBal = bank.balance;
-  let lowest = bal, lowestDate: string | null = null, needed = 0, reliesOnEstimate = false;
+  const overdrawn = Math.max(0, -bank.balance);
+  let lowest = bal, lowestDate: string | null = null, needed = overdrawn, reliesOnEstimate = false;
   let firstShort: FlowEvent | null = null, firstBelowBuffer: FlowEvent | null = null;
   const events: FlowEvent[] = [];
   for (const e of ev) {
@@ -65,6 +67,6 @@ export function checkBalance(bank: BankSettings, bills: Bill[], deposits: Deposi
       if (bal >= 0 && confirmedBal < 0) reliesOnEstimate = true;
     }
   }
-  const status = firstShort ? 'danger' : firstBelowBuffer || reliesOnEstimate ? 'warn' : 'ok';
-  return { events, lowest, lowestDate, firstShort, firstBelowBuffer, needed, reliesOnEstimate, status };
+  const status = firstShort || overdrawn ? 'danger' : firstBelowBuffer || reliesOnEstimate ? 'warn' : 'ok';
+  return { events, lowest, lowestDate, firstShort, firstBelowBuffer, overdrawn, needed, reliesOnEstimate, status };
 }

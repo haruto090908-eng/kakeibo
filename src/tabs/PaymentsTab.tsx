@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../state';
 import { billKey, closingForPayDate, nextPayDates, type Bill } from '../lib/billing';
 import { checkBalance } from '../lib/check';
@@ -12,12 +12,28 @@ import { BalanceChart } from '../components/BalanceChart';
 const digits = (s: string) => s.replace(/[^\d]/g, '');
 const shortName = (c: Card) => c.name.replace('カード', '');
 
-/** Money input that keeps "empty" and "0" apart. */
+/** Money input that keeps "empty" and "0" apart. The ± button is there because the iPhone number pad has no minus key. */
 function YenInput({ value, onChange, label, placeholder }: { value: number | undefined; onChange: (v: number | undefined) => void; label: string; placeholder: string }) {
+  const [minusFirst, setMinusFirst] = useState(false);   // minus chosen before any digit
+  const ref = useRef<HTMLInputElement>(null);
+  const blank = !value;
+  const neg = blank ? minusFirst : value < 0;
+  const type = (text: string) => {
+    const v = digits(text), minus = /[-−ー－]/.test(text);
+    setMinusFirst(minus);
+    onChange(v === '' ? undefined : minus && Number(v) ? -Number(v) : Number(v));
+  };
+  const flip = () => {
+    if (blank) { setMinusFirst(!neg); if (value === 0) onChange(undefined); }
+    else { setMinusFirst(!neg); onChange(-value); }
+    ref.current?.focus();
+  };
   return (
     <span className="yen-input">
-      <input inputMode="numeric" aria-label={label} placeholder={placeholder} value={value == null ? '' : value.toLocaleString('ja-JP')}
-        onChange={(e) => { const v = digits(e.target.value); onChange(v === '' ? undefined : Number(v)); }} />
+      <button type="button" className={`sign-btn ${neg ? 'on' : ''}`} aria-label={`${label}をマイナスにする`} aria-pressed={neg}
+        onPointerDown={(e) => e.preventDefault()} onClick={flip}>±</button>
+      <input ref={ref} inputMode="numeric" aria-label={label} placeholder={placeholder} className={neg ? 'exp' : ''}
+        value={blank && neg ? '-' : value == null ? '' : value.toLocaleString('ja-JP')} onChange={(e) => type(e.target.value)} />
       <b>円</b>
     </span>
   );
@@ -192,6 +208,12 @@ function Verdict({ r, buffer, missing }: { r: ReturnType<typeof checkBalance>; b
   const status = r.status === 'ok' && missing.length ? 'warn' : r.status;
   return (
     <div className={`verdict ${status}`}>
+      {r.overdrawn > 0 && (
+        <>
+          <b>⚠ 今の残高がマイナスです</b>
+          <p>0円に戻すには <strong>{yen(r.overdrawn)}</strong> の入金が必要です。</p>
+        </>
+      )}
       {r.status === 'danger' && r.firstShort && (
         <>
           <b>⚠ {fmtMDW(r.firstShort.date)} に残高が足りません</b>

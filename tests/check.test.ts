@@ -41,6 +41,18 @@ describe('checkBalance', () => {
   });
 });
 
+describe('negative balance', () => {
+  it('is danger even with nothing scheduled', () => {
+    const r = checkBalance({ balance: -5000, date: '2026-12-06', buffer: 0 }, [], [], []);
+    expect(r).toMatchObject({ status: 'danger', overdrawn: 5000, needed: 5000, lowest: -5000, firstShort: null });
+  });
+  it('adds later debits on top of the overdraft', () => {
+    const r = checkBalance({ balance: -5000, date: '2026-12-06', buffer: 0 }, [bill('2026-12-10', 3000)], [], []);
+    expect(r.firstShort?.after).toBe(-8000);
+    expect(r.needed).toBe(8000);
+  });
+});
+
 describe('pending debits', () => {
   it('keeps a Sunday debit until it must have settled, unless marked paid', () => {
     const b = bill('2027-01-10', 5000);   // Sunday; Monday 1/11 is a holiday, debited 1/12

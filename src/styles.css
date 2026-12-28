@@ -418,6 +418,8 @@ input[type="date"].row-input { flex: none; }
 .yen-input { display: flex; align-items: baseline; justify-content: flex-end; gap: 4px; min-width: 0; }
 .yen-input input { width: 100%; min-width: 0; border: 0; background: none; outline: none; text-align: right; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .yen-input input::placeholder { color: var(--faint); font-weight: 600; }
+.sign-btn { flex: none; align-self: center; width: 34px; height: 34px; border-radius: 50%; font-size: 17px; font-weight: 700; line-height: 1; color: var(--muted); background: var(--glass-strong); border: 1px solid var(--line); }
+.sign-btn.on { color: #fff; background: var(--expense); border-color: transparent; }
 .yen-input b { font-size: 13px; font-weight: 600; color: var(--muted); flex: none; }
 .big-yen { padding: 8px 14px; border-radius: 16px; background: var(--track); }
 .big-yen .yen-input input { font-size: 34px; }
@@ -429,7 +431,7 @@ input[type="date"].row-input { flex: none; }
 .slots { display: flex; flex-direction: column; gap: 8px; }
 .slot { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 10px; padding: 8px 14px 8px 18px; border-radius: 16px; background: var(--track); }
 .slot::before { content: ""; position: absolute; left: 7px; top: 12px; bottom: 12px; width: 4px; border-radius: 4px; background: var(--card); }
-.slot-name { display: flex; align-items: baseline; gap: 8px; min-height: 36px; text-align: left; }
+.slot-name { min-width: 122px; display: flex; align-items: baseline; gap: 8px; min-height: 36px; text-align: left; }
 .slot-name:disabled { opacity: 1; }
 .slot-name b { font-size: 16px; }
 .slot-name span { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
