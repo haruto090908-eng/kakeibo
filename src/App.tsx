@@ -13,9 +13,9 @@ import { useEffect } from 'react';
 import { applyGlass, applyTheme } from './lib/themes';
 
 const TABS: { id: TabId; label: string; icon: () => React.JSX.Element }[] = [
+  { id: 'payments', label: '残高', icon: IconCard },
   { id: 'input', label: '入力', icon: IconPen },
   { id: 'calendar', label: 'カレンダー', icon: IconCal },
-  { id: 'payments', label: '支払い', icon: IconCard },
   { id: 'graph', label: 'グラフ', icon: IconChart },
   { id: 'settings', label: '設定', icon: IconGear },
 ];

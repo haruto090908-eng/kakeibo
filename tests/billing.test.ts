@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { payDateFor, closingDateFor, cycleStart, buildBills } from '../src/lib/billing';
+import { payDateFor, closingDateFor, cycleStart, buildBills, monthOut, nextPayDates } from '../src/lib/billing';
 import { defaultData } from '../src/lib/store';
 import type { Transaction } from '../src/lib/types';
 
@@ -54,5 +54,29 @@ describe('bills', () => {
       ['2027-01-10', 1200, 'confirmed'],
       ['2027-02-10', 900, 'open'],
     ]);
+  });
+});
+
+describe('typed bill amounts', () => {
+  it('works with no itemised spending at all', () => {
+    const bills = buildBills(d.cards, [], '2026-12-29', { 'jal|2027-01-10': { amount: 42000, date: '2026-12-29' }, 'rakuten|2027-01-27': { amount: 8000, date: '2026-12-29' } });
+    expect(bills.map((b) => [b.card.id, b.amount, b.closing, b.status])).toEqual([['jal', 42000, '2026-12-15', 'confirmed'], ['rakuten', 8000, '2026-12-31', 'open']]);
+  });
+  it('wins over the itemised total; stays open if typed before closing', () => {
+    const txs = [tx({ method: 'jal', amount: 500, date: '2026-12-01' })];
+    const [b] = buildBills(d.cards, txs, '2026-12-29', { 'jal|2027-01-10': { amount: 3000, date: '2026-12-10' } });
+    expect([b.amount, b.itemsTotal, b.status]).toEqual([3000, 500, 'open']);
+  });
+  it('typed 0 counts as entered', () => {
+    expect(buildBills(d.cards, [], '2026-12-29', { 'jal|2027-01-10': { amount: 0, date: '2026-12-29' } })).toHaveLength(1);
+  });
+  it('next pay dates include today', () => {
+    expect(nextPayDates(card('jal'), '2027-01-10', 2)).toEqual(['2027-01-10', '2027-02-10']);
+    expect(nextPayDates(card('lumine'), '2026-12-29', 2)).toEqual(['2027-01-04', '2027-02-04']);
+  });
+  it('monthly outflow = debits + cash, no double counting of card items', () => {
+    const txs = [tx({ method: 'jal', amount: 500, date: '2026-12-01' }), tx({ method: 'cash', amount: 700, date: '2027-01-02' })];
+    const bills = buildBills(d.cards, txs, '2026-12-29', { 'jal|2027-01-10': { amount: 3000, date: '2026-12-29' } });
+    expect(monthOut(bills, d.cards, txs, '2027-01')).toBe(3700);
   });
 });

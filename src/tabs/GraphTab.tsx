@@ -3,6 +3,7 @@ import { useApp } from '../state';
 import { addMonths, parse, yen } from '../lib/dates';
 import { IconLeft, IconRight } from '../components/Icons';
 import { monthIncome } from '../lib/salary';
+import { monthOut } from '../lib/billing';
 
 const mk = (y: number, m: number) => `${y}-${String(m).padStart(2, '0')}`;
 
@@ -24,11 +25,10 @@ export function GraphTab() {
 
   const months = useMemo(() => Array.from({ length: 6 }, (_, i) => {
     const p = addMonths(ym.y, ym.m, i - 5); const k = mk(p.y, p.m);
-    let inc = 0, exp = 0;
-    for (const tx of data.transactions) if (tx.date.startsWith(k) && tx.type === 'expense') exp += tx.amount;
-    inc = monthIncome(deposits, data.transactions, k);
+    const inc = monthIncome(deposits, data.transactions, k);
+    const exp = monthOut(bills, data.cards, data.transactions, k);
     return { k, label: `${p.m}月`, inc, exp };
-  }), [data.transactions, deposits, ym]);
+  }), [data.transactions, data.cards, bills, deposits, ym]);
   const maxM = Math.max(1, ...months.flatMap((m) => [m.inc, m.exp]));
 
   const cardBills = useMemo(() => data.cards.map((c) => ({
@@ -77,13 +77,13 @@ export function GraphTab() {
         </section>
 
         <section className="chart glass">
-          <h2>収支の推移 <small className="legend-inline"><i className="inc-bg" />収入 <i className="exp-bg" />支出</small></h2>
+          <h2>収支の推移 <small className="legend-inline"><i className="inc-bg" />収入 <i className="exp-bg" />支払い</small></h2>
           <div className="bars">
             {months.map((m) => (
               <div key={m.k} className={`bar-col ${m.k === key ? 'cur' : ''}`}>
                 <div className="bar-pair">
                   <span className="bar inc-bg" style={{ height: `${(m.inc / maxM) * 100}%` }} title={`収入 ${yen(m.inc)}`} />
-                  <span className="bar exp-bg" style={{ height: `${(m.exp / maxM) * 100}%` }} title={`支出 ${yen(m.exp)}`} />
+                  <span className="bar exp-bg" style={{ height: `${(m.exp / maxM) * 100}%` }} title={`支払い ${yen(m.exp)}`} />
                 </div>
                 <small>{m.label}</small>
                 <small className={m.inc - m.exp < 0 ? 'exp' : 'inc'}>{(m.inc - m.exp).toLocaleString('ja-JP')}</small>

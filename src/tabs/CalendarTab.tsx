@@ -7,7 +7,7 @@ import { Sheet } from '../components/Sheet';
 import type { Transaction } from '../lib/types';
 import { TxForm } from '../components/TxForm';
 import { monthIncome } from '../lib/salary';
-import { closingDateFor, payDateForClosing } from '../lib/billing';
+import { closingDateFor, monthOut, payDateForClosing } from '../lib/billing';
 import { fmtMDW } from '../lib/dates';
 
 const WD = ['日', '月', '火', '水', '木', '金', '土'];
@@ -28,19 +28,19 @@ export function CalendarTab() {
   const month = useMemo(() => {
     // the calendar shows spending only; income is counted per deposit month in the totals
     const byDate = new Map<string, { exp: number; txs: Transaction[] }>();
-    let exp = 0;
     for (const tx of data.transactions) {
       if (!tx.date.startsWith(prefix) || tx.type !== 'expense') continue;
       const d = byDate.get(tx.date) ?? { exp: 0, txs: [] };
-      d.exp += tx.amount; exp += tx.amount;
+      d.exp += tx.amount;
       d.txs.push(tx);
       byDate.set(tx.date, d);
     }
     const inc = monthIncome(deposits, data.transactions, prefix);
-    const mBills = bills.filter((b) => b.payDate.startsWith(prefix));
+    const exp = monthOut(bills, data.cards, data.transactions, prefix);
+    const mBills = bills.filter((b) => b.payDate.startsWith(prefix) && b.amount !== 0);
     const maxExp = Math.max(0, ...[...byDate.values()].map((v) => v.exp));
     return { byDate, inc, exp, mBills, maxExp };
-  }, [data.transactions, bills, deposits, prefix]);
+  }, [data.transactions, data.cards, bills, deposits, prefix]);
 
   // Shopify view: pay per work day from 勤務ノート
   const shop = useMemo(() => {
@@ -121,7 +121,12 @@ export function CalendarTab() {
                       {cb.map((b) => <i key={b.card.id} className="mark card" style={{ background: b.card.color }} title={`${b.card.name} 引き落とし`} />)}
                     </span>
                   )}
-                  {mode === 'book' && !c.out && d && <span className="sums"><span className="exp">{short(d.exp)}</span></span>}
+                  {mode === 'book' && !c.out && (d || cb.length > 0) && (
+                    <span className="sums">
+                      {cb.length > 0 && <span className="bill-sum">{short(cb.reduce((s, b) => s + b.amount, 0))}</span>}
+                      {d && <span className="exp">{short(d.exp)}</span>}
+                    </span>
+                  )}
                   {mode === 'shopify' && sd && <span className="sums"><span className="exp">{short(sd.amount)}</span></span>}
                 </button>
               );
@@ -132,8 +137,8 @@ export function CalendarTab() {
         {mode === 'book' ? (
           <section className="totals glass">
             <div><small>収入（振込）</small><b className="inc">{yen(month.inc)}</b></div>
-            <div><small>支出</small><b className="exp">{yen(month.exp)}</b></div>
-            <div><small>合計</small><b className={month.inc - month.exp < 0 ? 'exp' : ''}>{yen(month.inc - month.exp)}</b></div>
+            <div><small>支払い</small><b className="exp">{yen(month.exp)}</b></div>
+            <div><small>差し引き</small><b className={month.inc - month.exp < 0 ? 'exp' : ''}>{yen(month.inc - month.exp)}</b></div>
           </section>
         ) : (
           <section className="totals glass">

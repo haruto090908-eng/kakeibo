@@ -54,6 +54,9 @@ export type ShopifyDay = { date: string; regularMinutes: number; nightMinutes: n
 /** Liquid glass look: opacity 0-1, blur px, shine 0-1, wash (background colour strength) 0-2 */
 export type GlassSettings = { opacity: number; blur: number; shine: number; wash: number };
 
+/** What the user typed for one card bill. amount wins over the itemised total. */
+export type BillInput = { amount?: number; date?: string; paid?: boolean };   // date = when the amount was typed
+
 export type AttendanceSettings = {
   url: string;
   anonKey: string;
@@ -74,6 +77,8 @@ export type AppData = {
   theme?: string;
   glass?: GlassSettings;
   bank?: { balance: number; date: string; buffer: number };
+  bankHistory?: Record<string, number>;       // date -> balance typed that day
+  billInputs?: Record<string, BillInput>;     // key: `${cardId}|${payDate}`
   themeChosen?: boolean;
   cardOrderV2?: boolean;
   incomeV2?: boolean;

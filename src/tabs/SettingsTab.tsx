@@ -4,7 +4,7 @@ import { useAttendance } from '../useAttendance';
 import type { AppData, Card, Category, Job, TxType } from '../lib/types';
 import { CARD_COLORS, CAT_COLORS, defaultData, isAppData, migrateSalary, uid } from '../lib/store';
 import { payDateFor } from '../lib/billing';
-import { fmtMDW, today } from '../lib/dates';
+import { fmtMDW, today, clampDay, parse, ymd } from '../lib/dates';
 import { Sheet } from '../components/Sheet';
 import { IconChevron } from '../components/Icons';
 import { GLASS_DEFAULT, GLASS_PRESETS, THEMES, themeById } from '../lib/themes';
@@ -172,6 +172,16 @@ function AttendanceSection() {
   );
 }
 
+/** Re-key typed bills from today on when the card's pay day changes (same month, new day). */
+function moveBills(inputs: AppData['billInputs'], c: Card): AppData['billInputs'] {
+  return inputs && Object.fromEntries(Object.entries(inputs).map(([k, v]) => {
+    const [id, date] = k.split('|');
+    if (id !== c.id || date < today()) return [k, v];
+    const { y, m } = parse(date);
+    return [`${id}|${ymd(y, m, clampDay(y, m, c.payDay))}`, v];
+  }));
+}
+
 function CardEditor({ card, onClose }: { card: Card; onClose: () => void }) {
   const { data, setData, toast } = useApp();
   const [c, setC] = useState(card);
@@ -180,7 +190,7 @@ function CardEditor({ card, onClose }: { card: Card; onClose: () => void }) {
   const sample = payDateFor(c, today());
   const saveCard = () => {
     if (!c.name.trim()) return;
-    setData((d) => ({ ...d, cards: isNew ? [...d.cards, { ...c, id: uid(), name: c.name.trim() }] : d.cards.map((x) => (x.id === c.id ? { ...c, name: c.name.trim() } : x)) }));
+    setData((d) => ({ ...d, billInputs: isNew ? d.billInputs : moveBills(d.billInputs, c), cards: isNew ? [...d.cards, { ...c, id: uid(), name: c.name.trim() }] : d.cards.map((x) => (x.id === c.id ? { ...c, name: c.name.trim() } : x)) }));
     onClose();
   };
   const remove = () => {

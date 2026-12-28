@@ -1,5 +1,6 @@
 import type { Job, SalaryRecord, ShopifyDay, Transaction } from './types';
-import { closingDateFor, cycleStart, payDateForClosing } from './billing';
+import { closingDateFor, closingForPayDate, cycleStart, payDateForClosing } from './billing';
+export { closingForPayDate };
 import { addMonths, clampDay, parse, ymd } from './dates';
 
 export const salaryKey = (jobId: string, payDate: string) => `${jobId}|${payDate}`;
@@ -16,13 +17,6 @@ export type Deposit = {
   amount: number;          // actual ?? estimate ?? 0
   confirmed: boolean;
 };
-
-/** The closing date whose pay lands on payDate. */
-export function closingForPayDate(job: Job, payDate: string): string {
-  const { y, m } = parse(payDate);
-  const c = addMonths(y, m, -job.payMonthOffset);
-  return ymd(c.y, c.m, clampDay(c.y, c.m, job.closingDay));
-}
 
 /** All deposits that have data: auto jobs from work days, every job from saved records. */
 export function buildDeposits(jobs: Job[], salaries: Record<string, SalaryRecord>, days: ShopifyDay[]): Deposit[] {

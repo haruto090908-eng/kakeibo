@@ -33,14 +33,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [editTx, setEditTx] = useState<Transaction | null>(null);
   const [billFocus, setBillFocus] = useState<string | null>(null);
-  const [tab, setTab] = useState<TabId>(() => {
-    try { return (localStorage.getItem('kakeibo:tab') as TabId) || 'input'; } catch { return 'input'; }
-  });
+  const [tab, setTab] = useState<TabId>('payments');   // always open on the balance screen
   const timer = useRef<number>(0);
   const [todayStr, setToday] = useState(today);
 
   useEffect(() => { setSaveOk(save(data)); }, [data]);
-  useEffect(() => { try { localStorage.setItem('kakeibo:tab', tab); } catch { /* ignore */ } }, [tab]);
   useEffect(() => {
     const f = () => setToday(today());
     document.addEventListener('visibilitychange', f);
@@ -67,7 +64,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
   const deleteTx = useCallback((id: string) => setDataRaw((d) => ({ ...d, transactions: d.transactions.filter((t) => t.id !== id) })), []);
 
-  const bills = useMemo(() => buildBills(data.cards, data.transactions, todayStr), [data.cards, data.transactions, todayStr]);
+  const bills = useMemo(() => buildBills(data.cards, data.transactions, todayStr, data.billInputs), [data.cards, data.transactions, todayStr, data.billInputs]);
   const deposits = useMemo(() => buildDeposits(data.jobs, data.salaries, data.shopifyDays), [data.jobs, data.salaries, data.shopifyDays]);
 
   const value: Ctx = { data, setData, bills, deposits, todayStr, upsertTx, deleteTx, toast, toastMsg, saveOk, editTx, openEdit: setEditTx, billFocus, focusBill: setBillFocus, tab, setTab };

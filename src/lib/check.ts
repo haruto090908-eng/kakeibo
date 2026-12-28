@@ -1,4 +1,4 @@
-import type { Bill } from './billing';
+import { billKey, settlesBy, type Bill } from './billing';
 import type { Deposit } from './salary';
 import type { Transaction } from './types';
 
@@ -11,6 +11,7 @@ export type FlowEvent = {
   amount: number;        // + deposit, - debit
   estimated: boolean;    // amount is not confirmed yet
   color?: string;
+  billKey?: string;      // bills only
   after: number;         // balance after this event
 };
 
@@ -28,13 +29,14 @@ export type CheckResult = {
 /**
  * Walk the bank balance forward through upcoming card debits and salary deposits (one account).
  * Conservative: a debit on the balance date counts (it may not have left yet); a deposit on that date does not.
+ * A debit marked as paid is skipped; one due on a weekend/holiday stays until it must have settled.
  * On the same day, debits are applied before deposits.
  */
 export function checkBalance(bank: BankSettings, bills: Bill[], deposits: Deposit[], txs: Transaction[]): CheckResult {
   const ev: Omit<FlowEvent, 'after'>[] = [];
   for (const b of bills) {
-    if (b.payDate < bank.date) continue;
-    ev.push({ date: b.payDate, kind: 'bill', label: `${b.card.name} 引き落とし`, amount: -b.amount, estimated: b.status !== 'confirmed', color: b.card.color });
+    if (b.paid || b.amount === 0 || settlesBy(b.payDate) < bank.date) continue;
+    ev.push({ date: b.payDate, kind: 'bill', label: `${b.card.name} 引き落とし`, amount: -b.amount, estimated: b.status !== 'confirmed', color: b.card.color, billKey: billKey(b.card.id, b.payDate) });
   }
   for (const p of deposits) {
     if (p.payDate <= bank.date || p.amount === 0) continue;

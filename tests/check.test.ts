@@ -6,7 +6,7 @@ import { defaultJobs } from '../src/lib/store';
 import type { Card, Transaction } from '../src/lib/types';
 
 const card: Card = { id: 'jal', name: 'JALカード', color: '#c00', closingDay: 15, payDay: 10, payMonthOffset: 1 };
-const bill = (payDate: string, amount: number, status: Bill['status'] = 'confirmed'): Bill => ({ card, payDate, closing: '', start: '', amount, items: [], status });
+const bill = (payDate: string, amount: number, status: Bill['status'] = 'confirmed'): Bill => ({ card, payDate, closing: '', start: '', amount, items: [], itemsTotal: amount, status });
 const pay = (payDate: string, amount: number, confirmed = false): Deposit => ({ job: defaultJobs()[0], payDate, start: '', closing: '', auto: amount, autoDays: 1, estimate: amount, amount, confirmed });
 const inc = (date: string, amount: number, estimated = false): Transaction => ({ id: date, type: 'income', amount, date, categoryId: 'stem', memo: 'ステム', method: 'cash', createdAt: 0, estimated });
 
@@ -38,5 +38,15 @@ describe('checkBalance', () => {
     const r = checkBalance({ balance: 20000, date: '2026-12-06', buffer: 10000 }, [bill('2026-12-10', 15000)], [], []);
     expect(r.status).toBe('warn');
     expect(r.firstBelowBuffer?.after).toBe(5000);
+  });
+});
+
+describe('pending debits', () => {
+  it('keeps a Sunday debit until it must have settled, unless marked paid', () => {
+    const b = bill('2027-01-10', 5000);   // Sunday; Monday 1/11 is a holiday, debited 1/12
+    const at = (date: string, x = b) => checkBalance({ balance: 9000, date, buffer: 0 }, [x], [], []).events.length;
+    expect(at('2027-01-12')).toBe(1);
+    expect(at('2027-01-13')).toBe(0);
+    expect(at('2027-01-11', { ...b, paid: true })).toBe(0);
   });
 });
