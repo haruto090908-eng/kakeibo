@@ -1,4 +1,4 @@
-import type { AppData, Job, SalaryRecord, ShopifyDay } from './types';
+import type { AppData, Card, Job, SalaryRecord, ShopifyDay } from './types';
 import { closingDateFor, payDateForClosing } from './billing';
 import { salaryKey } from './salary';
 
@@ -9,6 +9,15 @@ export const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Math.random(
 export const CARD_COLORS = ['#c8102e', '#bf0000', '#ff0033', '#1f7a6d', '#3b6fd8', '#8a5cd6', '#d98c1f', '#4c4c4c'];
 export const CAT_COLORS = ['#e07a5f', '#f2a541', '#81b29a', '#5c8ae6', '#b07cd8', '#6c8a91', '#e5739f', '#4fb3bf', '#a3a847', '#9a8478'];
 
+const TAKASHIMAYA: Card = { id: 'takashimaya', name: '高島屋カード', color: '#8a5cd6', closingDay: 10, payDay: 4, payMonthOffset: 1 };
+
+/** Adds the 高島屋 card to saved data once; if the user deletes it later it stays deleted. */
+export function addTakashimaya(d: AppData): AppData {
+  if (d.takashimayaV1) return d;
+  const has = d.cards.some((c) => c.id === TAKASHIMAYA.id || /高島屋|タカシマヤ/.test(c.name));
+  return { ...d, cards: has ? d.cards : [...d.cards, TAKASHIMAYA], takashimayaV1: true };
+}
+
 export function defaultData(): AppData {
   return {
     version: 1,
@@ -18,7 +27,9 @@ export function defaultData(): AppData {
       { id: 'rakuten', name: '楽天カード', color: '#bf3a2b', closingDay: 31, payDay: 27, payMonthOffset: 1 },
       { id: 'lumine', name: 'ルミネカード', color: '#3b6fd8', closingDay: 5, payDay: 4, payMonthOffset: 1 },
       { id: 'paypay', name: 'PayPayカード', color: '#e8384f', closingDay: 31, payDay: 27, payMonthOffset: 1 },
+      { ...TAKASHIMAYA },
     ],
+    takashimayaV1: true,
     categories: [
       { id: 'asobi', name: '遊び', type: 'expense', color: '#e07a5f' },
       { id: 'gaishoku', name: '外食費', type: 'expense', color: '#f2a541' },
@@ -98,7 +109,7 @@ export function load(): AppData {
         d.incomeV2 = true;
       }
       if (!d.themeChosen && (!d.theme || d.theme === 'teal')) d.theme = 'white';
-      return migrateSalary({ ...base, ...d, salaryV3: d.salaryV3, jobs: d.jobs ?? [], salaries: d.salaries ?? {}, shopifyDays: d.shopifyDays ?? [], payroll: { ...base.payroll, ...d.payroll }, attendance: { ...base.attendance, ...d.attendance, url: d.attendance?.url || base.attendance.url, anonKey: d.attendance?.anonKey || base.attendance.anonKey } });
+      return migrateSalary({ ...base, ...addTakashimaya(d), salaryV3: d.salaryV3, jobs: d.jobs ?? [], salaries: d.salaries ?? {}, shopifyDays: d.shopifyDays ?? [], payroll: { ...base.payroll, ...d.payroll }, attendance: { ...base.attendance, ...d.attendance, url: d.attendance?.url || base.attendance.url, anonKey: d.attendance?.anonKey || base.attendance.anonKey } });
     }
   } catch { /* storage unavailable or corrupt: start fresh */ }
   return defaultData();

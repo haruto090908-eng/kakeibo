@@ -81,6 +81,7 @@ export type AppData = {
   billInputs?: Record<string, BillInput>;     // key: `${cardId}|${payDate}`
   themeChosen?: boolean;
   cardOrderV2?: boolean;
+  takashimayaV1?: boolean;
   incomeV2?: boolean;
   salaryV3?: boolean;
 };

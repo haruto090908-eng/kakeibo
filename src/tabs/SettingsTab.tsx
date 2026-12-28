@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { useApp } from '../state';
 import { useAttendance } from '../useAttendance';
 import type { AppData, Card, Category, Job, TxType } from '../lib/types';
-import { CARD_COLORS, CAT_COLORS, defaultData, isAppData, migrateSalary, uid } from '../lib/store';
+import { addTakashimaya, CARD_COLORS, CAT_COLORS, defaultData, isAppData, migrateSalary, uid } from '../lib/store';
 import { payDateFor } from '../lib/billing';
 import { fmtMDW, today, clampDay, parse, ymd } from '../lib/dates';
 import { Sheet } from '../components/Sheet';
@@ -46,7 +46,7 @@ export function SettingsTab() {
       }
       if (!isAppData(d)) throw new Error('bad');
       if (!confirm(`バックアップ（記録${d.transactions.length}件）で、今のデータを置き換えますか？`)) return;
-      setData(() => migrateSalary({ ...defaultData(), ...d, salaryV3: d.salaryV3, jobs: d.jobs ?? [], salaries: d.salaries ?? {}, shopifyDays: d.shopifyDays ?? [] })); toast('バックアップから復元しました');
+      setData(() => migrateSalary({ ...defaultData(), ...addTakashimaya(d), salaryV3: d.salaryV3, jobs: d.jobs ?? [], salaries: d.salaries ?? {}, shopifyDays: d.shopifyDays ?? [] })); toast('バックアップから復元しました');
     } catch { toast('このファイルは読み込めませんでした'); }
   };
 

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { payDateFor, closingDateFor, cycleStart, buildBills, monthOut, nextPayDates } from '../src/lib/billing';
-import { defaultData } from '../src/lib/store';
+import { addTakashimaya, defaultData } from '../src/lib/store';
 import type { Transaction } from '../src/lib/types';
 
 const d = defaultData();
@@ -24,6 +24,19 @@ describe('card pay dates', () => {
     expect(payDateFor(card('lumine'), '2026-12-03')).toBe('2027-01-04');
     expect(payDateFor(card('lumine'), '2026-12-05')).toBe('2027-01-04');
     expect(payDateFor(card('lumine'), '2026-12-06')).toBe('2027-02-04');
+  });
+  it('高島屋: 10日締め翌月4日', () => {
+    expect(payDateFor(card('takashimaya'), '2026-12-10')).toBe('2027-01-04');
+    expect(payDateFor(card('takashimaya'), '2026-12-23')).toBe('2027-02-04');
+    expect(cycleStart(card('takashimaya'), '2027-01-10')).toBe('2026-12-11');
+  });
+  it('adds 高島屋 to saved data once and never re-adds it', () => {
+    const old = { ...d, takashimayaV1: undefined, cards: d.cards.filter((c) => c.id !== 'takashimaya') };
+    const up = addTakashimaya(old);
+    expect(up.cards.map((c) => c.id)).toEqual(['jal', 'rakuten', 'lumine', 'paypay', 'takashimaya']);
+    expect(addTakashimaya({ ...up, cards: old.cards }).cards).toHaveLength(4);
+    const own = { ...old, cards: [...old.cards, { ...card('jal'), id: 'x', name: 'タカシマヤカード' }] };
+    expect(addTakashimaya(own).cards).toHaveLength(5);
   });
   it('does not shift weekends (2027-01-10 is a Sunday)', () => {
     expect(new Date(2027, 0, 10).getDay()).toBe(0);
